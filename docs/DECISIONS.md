@@ -346,3 +346,35 @@ PRs #2–#11 (planning docs, M-008, M-009, M-005, M-006, M-004, M-013, M-011, M-
 **Developer messages, not user text.** The triggers' exception messages are for logs. The API will answer a refused write with an error code (NN-6).
 
 **Revisit if:** a real need to delete arises (a file uploaded to the wrong tenant, a legal request). That gets its own audited path with a recorded reason, never a relaxed trigger.
+
+---
+
+## D-026 — An upload is kept the moment it arrives, read in the background, one at a time
+
+**Decided:** 4 Dec 2026 · **By:** Amani, implemented with Claude Code · **Task:** M-008 (upload and storage; the reading itself was PR #3)
+
+**The flow.** `POST /uploads` stores the file's bytes at once and answers 202; a background task reads it (ADR-0001 §4.8); `GET /uploads/{id}` shows its status and what it said. Status goes `received → processing → read`, or `failed` when the *job* broke. A file we cannot read is `read`, with its file-level finding: the file was understood well enough to say why it can't be used.
+
+**One upload is one transaction.** Raw rows, row results, findings and what the catalogue learned are written together or not at all. If the job breaks, nothing is half-written, the upload is marked `failed`, and the same stored file is read again later (also on the next API start). Tested by breaking the job half way.
+
+**One upload at a time** (a PostgreSQL advisory lock). The product catalogue is shared by every branch; two files read at once could each create the same new product.
+
+**What carries between uploads comes from the database, never from memory:** the same bytes for the same branch → `FILE_EXACT_DUPLICATE`, kept and counted once (D-008); the branch's last date order → `FILE_DATE_FORMAT_CHANGED` (D-016); the product catalogue (D-018); the branch's VAT decision (D-021).
+
+**The catalogue is kept in tables** (`product_spellings`, `product_keys`, `product_codes`, `code_owners`, `pending_matches`), loaded before a file is read and written back after. Product ids are the catalogue's own (1…n); the load refuses a gap, because the catalogue numbers new products `len + 1`.
+
+**A held file holds its rows in the database too.** `FILE_AMOUNTS_EX_VAT` or `FILE_DATE_FORMAT_CHANGED` sets every kept row to `held` and in no figure, as the report already counted it. After a person decides, the file is read again (M-016, replay).
+
+**The branch is never guessed.** It is the branch chosen in the request, or the one the file name says (`nablus-2026-11-14.csv`). Neither → `UPLOAD_BRANCH_UNKNOWN`; both, disagreeing → `UPLOAD_BRANCH_MISMATCH`. In both cases nothing is stored: the request is refused before the file is accepted, and the message says what to do.
+
+**`uploads.detected_format` may be empty.** M-003 required it, which would have made a file in a format we don't read impossible to keep (NN-7). Empty now means "not read yet" or "not a format we read", with the finding saying which.
+
+**The eleven branches are data, in migration 3**, with the settings already decided: `rtn_note` for Jericho and Salfit, `negative` for the other eight (D-020), Tulkarem unknown (no refunds at all); Qalqilya `excluded_held` (D-021). The Arabic names are the places' usual names; the client never wrote them for us, and Rania can rename them (the code is the key). Opening dates are left empty: Salfit "opened in March", but a day that only looks exact is the kind of figure this project refuses to invent.
+
+**No migration can be undone.** Each would drop what a person relies on: uploads and raw rows (NN-7), the catalogue's answers (AC-4), the branches uploads are stored under. A test checks every migration refuses.
+
+**Four new codes, both locales:** `UPLOAD_BRANCH_UNKNOWN`, `UPLOAD_BRANCH_MISMATCH`, `UPLOAD_TOO_LARGE` (over 20 MB, `config.UPLOAD_MAX_BYTES`), `UPLOAD_NOT_FOUND`.
+
+**Noticed, not changed (M-013's behaviour):** a row rejected for a missing date still adds its product to the catalogue (`PRODUCT_NEW`). The product was sold; the row just can't be placed in a week. Left as it is; flagged for review.
+
+**Not in this task:** the upload screen (next, on M-002's i18n), the resolve queue (M-014/M-015), replaying resolutions on held files (M-016), who uploaded (M-007).

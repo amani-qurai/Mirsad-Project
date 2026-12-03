@@ -31,6 +31,11 @@ class ErrorCode(StrEnum):
     FILE_EMPTY = "FILE_EMPTY"
     FILE_HEADERS_UNRECOGNISED = "FILE_HEADERS_UNRECOGNISED"
     FILE_EXACT_DUPLICATE = "FILE_EXACT_DUPLICATE"
+    # ── An upload the API could not accept (the file is not stored) ──────────
+    UPLOAD_BRANCH_UNKNOWN = "UPLOAD_BRANCH_UNKNOWN"
+    UPLOAD_BRANCH_MISMATCH = "UPLOAD_BRANCH_MISMATCH"
+    UPLOAD_TOO_LARGE = "UPLOAD_TOO_LARGE"
+    UPLOAD_NOT_FOUND = "UPLOAD_NOT_FOUND"
     # ── Row level ───────────────────────────────────────────────────────────
     ROW_MISSING_DATE = "ROW_MISSING_DATE"
     ROW_MISSING_AMOUNT = "ROW_MISSING_AMOUNT"
@@ -87,6 +92,11 @@ SEVERITY: dict[ErrorCode, Severity] = {
     # Pre-VAT amounts and no decision yet for this branch: held, not silently
     # multiplied (Imam's letter; D-021). One answer per branch releases every file.
     ErrorCode.FILE_AMOUNTS_EX_VAT: Severity.HELD,
+    # The request is refused; nothing was stored, so there is nothing to hold or list.
+    ErrorCode.UPLOAD_BRANCH_UNKNOWN: Severity.REJECTED,
+    ErrorCode.UPLOAD_BRANCH_MISMATCH: Severity.REJECTED,
+    ErrorCode.UPLOAD_TOO_LARGE: Severity.REJECTED,
+    ErrorCode.UPLOAD_NOT_FOUND: Severity.REJECTED,
     ErrorCode.FILE_VAT_ADDED: Severity.WARNING,
     # Jenin's amounts are before discount; the file's own discount column is deducted.
     ErrorCode.FILE_DISCOUNT_DEDUCTED: Severity.WARNING,

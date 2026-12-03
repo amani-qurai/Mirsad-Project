@@ -12,6 +12,7 @@ dependencies = [
     "sqlalchemy>=2.1",  # models and queries (ADR-0001 §3)
     "alembic>=1.20",  # migrations: the schema changes only through a reviewed file
     "psycopg[binary]>=3.3",  # PostgreSQL 16 driver
+    "python-multipart>=0.0.20",  # file uploads in FastAPI
 ]
 
 [project.optional-dependencies]
