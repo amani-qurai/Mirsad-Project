@@ -312,3 +312,28 @@ PRs #2–#11 (planning docs, M-008, M-009, M-005, M-006, M-004, M-013, M-011, M-
 **Compose carries a local-development database password** (`mirsad-local`), overridable by `POSTGRES_PASSWORD`. It is not a secret: every port is bound to `127.0.0.1`, so the database is not reachable from outside the machine. Hosting (ADR-0002) needs a real secret, set on the server and never committed (NN-11). Host ports are overridable too (`DB_PORT`, `API_PORT`, `WEB_PORT`), because a port already in use on the developer's machine should not need an edit to the compose file.
 
 **Revisit if:** the app is deployed anywhere other than a developer's machine. The compose file is for local use and CI; deployment gets its own configuration.
+
+---
+
+## D-024 — Arabic in the interface uses Western digits, everywhere; the URL stays /ar
+
+**Decided:** 3 Dec 2026 · **By:** Amani, implemented with Claude Code · **Task:** M-002
+
+**The finding.** `ar-PS` renders Arabic-Indic digits: `Intl.NumberFormat("ar-PS")` gives «١٬٢٣٤٫٥», and an Arabic plural like «{count, plural, … other {# جدول}}» renders «١٢ جدول». The client's files and reports use Western digits (the conventions skill, i18n-rtl.md), and a figure is the first thing she reads. Our own helpers could pass `numberingSystem: "latn"`, but numbers inside translated sentences are formatted by next-intl with its locale, not by our helpers, so the helpers alone would leave every ICU message with Arabic-Indic digits.
+
+**Decided:**
+
+- **Each locale formats with a tag that pins Western digits:** `ar-PS-u-nu-latn` and `en-PS-u-nu-latn` (`src/locale.ts`, `INTL_TAG`). That tag is next-intl's locale, so the digits are the same in our helpers and inside every sentence. `-u-nu-latn` is part of the BCP 47 standard, not a workaround.
+- **The URL stays `/ar` and `/en`** through next-intl's custom prefixes. `<html lang>` is `ar-PS` / `en-PS`, without the digit setting.
+- **Market settings live in one place**, `MARKET` in `src/locale.ts`: currency ILS, timezone Asia/Hebron. The shared helpers in `src/format.ts` (`formatCurrency`, `formatNumber`, `formatPercent`, `formatDate`) are the only place numbers, money and dates become text (NN-4). They accept decimal strings, so an amount from the API is formatted exactly, never through floating point.
+- **The system opens in Arabic for everyone** (`/` → `/ar`), with browser-language detection off. Rania's laptop may be set to English; English is one click away.
+- **The parity gate now also compares placeholders.** `scripts/check_locale_parity.py` fails when a key's Arabic and English sentences use different arguments: an Arabic sentence that dropped `{total}` has the key all the same, and renders without its number.
+- **Arabic plurals must cover one, two, few, many and other.** `src/messages.test.ts` checks every plural in `ar.json` (zero falls back to other), and renders every message in both locales, failing on any Arabic-Indic digit.
+- **Physical CSS is a failing test**, not a review habit: `src/styles.test.ts` scans `app/` and `src/` for `margin-left`, `text-align: right`, `ml-*` and the rest (NN-2).
+- **The language switch keeps its visible word as its name.** It reads «English» on the Arabic page and «العربية» on the English one, with `lang` set so a screen reader pronounces it correctly, and no `aria-label` or `title` replacing the word (WCAG 2.5.3: someone who says "click English" to voice control finds it).
+
+**Closes the gap D-023 left:** the 404 page is translated, in both languages, with a real 404 status.
+
+**Dependencies:** `next-intl` 4.15.1 and `intl-messageformat` 12.2.1 (tests only), pinned exactly. 4.15.1 was chosen over the newest release (4.16.3, published the same day as this task) because it had three weeks of use.
+
+**Revisit if:** the client says she reads Arabic-Indic digits in her reports after all (one edit: drop `-u-nu-latn` from `INTL_TAG`), or a region other than Palestine is added (a new entry in `INTL_TAG`, `HTML_LANG` and `MARKET`).

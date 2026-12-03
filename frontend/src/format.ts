@@ -1,0 +1,57 @@
+// The only place numbers, money and dates become text (NN-4).
+//
+// Every call site uses these helpers rather than building Intl objects itself: the
+// options stay consistent, and construction is cached. Amounts may arrive as decimal
+// strings (the API sends Decimal values as strings), which Intl formats exactly,
+// without a detour through floating point.
+
+import { INTL_TAG, MARKET, type Locale } from "./locale";
+
+type Amount = number | string;
+
+const cache = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat>();
+
+function numberFormat(locale: Locale, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = `n|${locale}|${JSON.stringify(options)}`;
+  let formatter = cache.get(key) as Intl.NumberFormat | undefined;
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(INTL_TAG[locale], { numberingSystem: "latn", ...options });
+    cache.set(key, formatter);
+  }
+  return formatter;
+}
+
+function dateFormat(locale: Locale, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `d|${locale}|${JSON.stringify(options)}`;
+  let formatter = cache.get(key) as Intl.DateTimeFormat | undefined;
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(INTL_TAG[locale], {
+      numberingSystem: "latn",
+      timeZone: MARKET.timeZone,
+      ...options,
+    });
+    cache.set(key, formatter);
+  }
+  return formatter;
+}
+
+// Intl accepts decimal strings at runtime (ES2023); the bundled lib types lag behind.
+type DecimalFormat = (value: Amount) => string;
+
+export function formatCurrency(locale: Locale, value: Amount): string {
+  return (numberFormat(locale, { style: "currency", currency: MARKET.currency }).format as DecimalFormat)(value);
+}
+
+export function formatNumber(locale: Locale, value: Amount): string {
+  return (numberFormat(locale, {}).format as DecimalFormat)(value);
+}
+
+/** `value` is a fraction: 0.16 → 16%. */
+export function formatPercent(locale: Locale, value: Amount): string {
+  return (numberFormat(locale, { style: "percent", maximumFractionDigits: 2 }).format as DecimalFormat)(value);
+}
+
+/** A calendar date in the client's timezone. `value` is a Date or an ISO string. */
+export function formatDate(locale: Locale, value: Date | string): string {
+  return dateFormat(locale, { dateStyle: "medium" }).format(new Date(value));
+}
