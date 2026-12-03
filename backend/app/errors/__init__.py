@@ -36,6 +36,12 @@ class ErrorCode(StrEnum):
     UPLOAD_BRANCH_MISMATCH = "UPLOAD_BRANCH_MISMATCH"
     UPLOAD_TOO_LARGE = "UPLOAD_TOO_LARGE"
     UPLOAD_NOT_FOUND = "UPLOAD_NOT_FOUND"
+    # ── An answer the API could not take (nothing changed) ──────────────────
+    QUESTION_NOT_OPEN = "QUESTION_NOT_OPEN"
+    PRODUCT_NOT_FOUND = "PRODUCT_NOT_FOUND"
+    RESOLUTION_NOT_FOUND = "RESOLUTION_NOT_FOUND"
+    RESOLUTION_ALREADY_REVERSED = "RESOLUTION_ALREADY_REVERSED"
+    REQUEST_INVALID = "REQUEST_INVALID"
     # ── Row level ───────────────────────────────────────────────────────────
     ROW_MISSING_DATE = "ROW_MISSING_DATE"
     ROW_MISSING_AMOUNT = "ROW_MISSING_AMOUNT"
@@ -97,6 +103,11 @@ SEVERITY: dict[ErrorCode, Severity] = {
     ErrorCode.UPLOAD_BRANCH_MISMATCH: Severity.REJECTED,
     ErrorCode.UPLOAD_TOO_LARGE: Severity.REJECTED,
     ErrorCode.UPLOAD_NOT_FOUND: Severity.REJECTED,
+    ErrorCode.QUESTION_NOT_OPEN: Severity.REJECTED,
+    ErrorCode.PRODUCT_NOT_FOUND: Severity.REJECTED,
+    ErrorCode.RESOLUTION_NOT_FOUND: Severity.REJECTED,
+    ErrorCode.RESOLUTION_ALREADY_REVERSED: Severity.REJECTED,
+    ErrorCode.REQUEST_INVALID: Severity.REJECTED,
     ErrorCode.FILE_VAT_ADDED: Severity.WARNING,
     # Jenin's amounts are before discount; the file's own discount column is deducted.
     ErrorCode.FILE_DISCOUNT_DEDUCTED: Severity.WARNING,

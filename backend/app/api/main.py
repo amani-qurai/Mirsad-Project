@@ -13,8 +13,10 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.api.queue import router as queue_router
 from app.api.uploads import read_in_background, router
 from app.db import engine
 from app.errors import ErrorCode, MirsadError
@@ -25,6 +27,10 @@ log = logging.getLogger(__name__)
 STATUS = {
     ErrorCode.UPLOAD_TOO_LARGE: 413,
     ErrorCode.UPLOAD_NOT_FOUND: 404,
+    ErrorCode.PRODUCT_NOT_FOUND: 404,
+    ErrorCode.RESOLUTION_NOT_FOUND: 404,
+    ErrorCode.QUESTION_NOT_OPEN: 409,
+    ErrorCode.RESOLUTION_ALREADY_REVERSED: 409,
 }
 
 
@@ -48,11 +54,20 @@ def _resume(upload_id: int) -> None:
 
 app = FastAPI(title="Mirsad API", version="0.1.0", lifespan=lifespan)
 app.include_router(router)
+app.include_router(queue_router)
 
 
 @app.exception_handler(MirsadError)
 async def mirsad_error(_: Request, error: MirsadError) -> JSONResponse:
     return JSONResponse(error.to_dict(), status_code=STATUS.get(error.code, 422))
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(_: Request, error: RequestValidationError) -> JSONResponse:
+    # FastAPI's own validation message is an English sentence; the client gets a code and
+    # the names of the fields instead (NN-6).
+    fields = sorted({".".join(str(p) for p in e["loc"] if p != "body") for e in error.errors()})
+    return JSONResponse(MirsadError(ErrorCode.REQUEST_INVALID, {"fields": ", ".join(fields)}).to_dict(), status_code=422)
 
 
 @app.get("/health")

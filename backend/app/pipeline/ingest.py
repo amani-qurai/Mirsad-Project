@@ -29,7 +29,7 @@ from app.pipeline.filenames import parse_file_name
 from app.pipeline.headers import Field, map_headers
 from app.pipeline.readers import read_bytes
 from app.pipeline.report import Decisions, FileReport, report_file
-from app.pipeline.validate import Scope
+from app.pipeline.validate import Scope, _value
 from app.repositories import catalogue as catalogue_repo
 from app.repositories import uploads as repo
 
@@ -84,12 +84,15 @@ def _read(conn: Any, upload: repo.Claimed) -> None:
     catalogue_repo.save_catalogue(conn, catalogue)  # new products before the rows that use them
 
     ids = repo.store_raw_rows(conn, upload.id, [(row.line, list(row.cells)) for row in table.rows])
-    txn_column = mapping.columns.get(Field.TXN_ID)
-    cells = {row.line: row.cells for row in table.rows}
+    rows = {row.line: row for row in table.rows}
     results, findings = [], []
     for result in report.rows:
         raw_id = ids[result.line]
-        results.append(_result(upload, raw_id, result, report, cells[result.line], txn_column))
+        row = rows[result.line]
+        # The values exactly as validation read them, so an answer about a spelling finds
+        # the rows it was asked about (M-014).
+        written = {f: _value(row, mapping, f) for f in (Field.TXN_ID, Field.PRODUCT_NAME, Field.PRODUCT_CODE)}
+        results.append(_result(upload, raw_id, result, report, written))
         findings += [_finding(upload.id, raw_id, f.code, f.context) for f in result.findings]
     repo.store_results(conn, results)
     findings += [_finding(upload.id, None, f.code, f.context) for f in report.file_findings]
@@ -105,13 +108,12 @@ def _read(conn: Any, upload: repo.Claimed) -> None:
 
 
 def _result(upload: repo.Claimed, raw_id: int, result: Any, report: FileReport,
-            cells: tuple[str | None, ...], txn_column: int | None) -> dict[str, Any]:
+            written: dict[Field, str | None]) -> dict[str, Any]:
     """One row result as it stands now. A held file (VAT not decided, date format changed)
     holds every kept row: it counts in no figure until a person answers once (D-016, D-021)."""
     held_by_file = report.held_file and result.kept
     severity = worst([s for s in (result.severity, Severity.HELD if held_by_file else None) if s is not None])
     counts = not held_by_file
-    txn = cells[txn_column] if txn_column is not None and txn_column < len(cells) else None
     return {
         "raw_row_id": raw_id, "upload_id": upload.id, "branch_id": upload.branch_id,
         "severity": severity.value if severity else None,
@@ -119,7 +121,8 @@ def _result(upload: repo.Claimed, raw_id: int, result: Any, report: FileReport,
         "in_product": counts and Scope.PRODUCT in result.scope,
         "in_quantity": counts and Scope.QUANTITY in result.scope,
         "sale_date": result.date, "amount": result.amount, "quantity": result.quantity,
-        "is_return": result.is_return, "product_id": result.product, "txn_id": txn,
+        "is_return": result.is_return, "product_id": result.product, "txn_id": written[Field.TXN_ID],
+        "product_spelling": written[Field.PRODUCT_NAME], "product_code": written[Field.PRODUCT_CODE],
     }
 
 

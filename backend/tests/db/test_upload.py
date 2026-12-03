@@ -58,11 +58,17 @@ def query(sql: str, **params: object) -> list:
 @pytest.fixture(autouse=True)
 def fresh_schema(database_url: str) -> Iterator[None]:
     """These tests commit (the job runs in its own transaction) and uploads cannot be deleted
-    (NN-7), so each test starts from a freshly migrated schema instead of a cleanup."""
+    (NN-7), so each test runs on a freshly migrated schema, and leaves one behind for the
+    tests that follow (tests/db/test_schema.py expects an empty database)."""
+    _reset_schema()
+    yield
+    _reset_schema()
+
+
+def _reset_schema() -> None:
     with db.engine().begin() as conn:
         conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
     command.upgrade(Config(str(BACKEND / "alembic.ini")), "head")
-    yield
 
 
 def test_the_eleven_branches_are_ready(client: TestClient) -> None:
