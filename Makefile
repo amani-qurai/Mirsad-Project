@@ -2,9 +2,12 @@
 # Run `make help` for the list.
 
 PYTHON ?= .venv/bin/python
+# The Compose database, for migrations and the schema tests (tests/db) run from this machine.
+DATABASE_URL ?= postgresql://mirsad:$(or $(POSTGRES_PASSWORD),mirsad-local)@127.0.0.1:$(or $(DB_PORT),5432)/mirsad
+export DATABASE_URL
 
 .DEFAULT_GOAL := help
-.PHONY: help up down logs ps install test test-api test-web check-locales typecheck build ci
+.PHONY: help up down logs ps install migrate test test-api test-web check-locales typecheck build ci
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -25,9 +28,12 @@ install: ## Install backend and web dependencies locally
 	$(PYTHON) -m pip install -e 'backend[dev]'
 	cd frontend && npm ci
 
+migrate: ## Bring the database schema up to date (Alembic)
+	cd backend && ../$(PYTHON) -m alembic upgrade head
+
 test: test-api test-web check-locales ## Run every test
 
-test-api: ## Backend tests
+test-api: ## Backend tests (the schema tests need `make up` or a running db)
 	cd backend && ../$(PYTHON) -m pytest -q
 
 test-web: ## Web tests

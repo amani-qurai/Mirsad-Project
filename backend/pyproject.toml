@@ -9,6 +9,9 @@ dependencies = [
     "python-docx>=1.1",  # Tulkarem's hand-typed Word tables — DECISIONS.md D-003
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",
+    "sqlalchemy>=2.1",  # models and queries (ADR-0001 §3)
+    "alembic>=1.20",  # migrations: the schema changes only through a reviewed file
+    "psycopg[binary]>=3.3",  # PostgreSQL 16 driver
 ]
 
 [project.optional-dependencies]

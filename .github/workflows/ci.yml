@@ -12,6 +12,23 @@ jobs:
   api:
     name: Backend tests
     runs-on: ubuntu-latest
+    services:
+      # The schema tests (tests/db) need a real PostgreSQL 16: the triggers and
+      # constraints are the point, so a stand-in would test nothing (M-003).
+      db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: mirsad
+          POSTGRES_USER: mirsad
+          POSTGRES_PASSWORD: mirsad-ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mirsad -d mirsad"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://mirsad:mirsad-ci@127.0.0.1:5432/mirsad
+      MIRSAD_REQUIRE_DB: "1"  # a missing database fails the build instead of skipping the schema tests
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

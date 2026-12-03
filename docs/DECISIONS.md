@@ -312,3 +312,37 @@ PRs #2–#11 (planning docs, M-008, M-009, M-005, M-006, M-004, M-013, M-011, M-
 **Compose carries a local-development database password** (`mirsad-local`), overridable by `POSTGRES_PASSWORD`. It is not a secret: every port is bound to `127.0.0.1`, so the database is not reachable from outside the machine. Hosting (ADR-0002) needs a real secret, set on the server and never committed (NN-11). Host ports are overridable too (`DB_PORT`, `API_PORT`, `WEB_PORT`), because a port already in use on the developer's machine should not need an edit to the compose file.
 
 **Revisit if:** the app is deployed anywhere other than a developer's machine. The compose file is for local use and CI; deployment gets its own configuration.
+
+---
+
+## D-025 — The database keeps lineage, scope and NN-7 itself
+
+**Decided:** 3 Dec 2026 · **By:** Amani, implemented with Claude Code · **Task:** M-003
+
+**Why in the database, not the code.** F8 outranks every other force (ADR-0001): every figure must trace back to the rows it came from, and nothing that arrived is ever deleted (NN-7). A rule kept by the application holds only while every future feature, script and fix remembers it. A rule the database enforces holds anyway. So migration 1 makes the honesty requirements properties of the schema.
+
+**The chain.** `branches ← uploads ← raw_rows ← row_results → products`, and `findings` on a row or on a whole file.
+
+- **`uploads` keep the file's bytes** (`content`), its sha256 and what it turned out to be (format, encoding, delimiter, sheet). A file can always be read again; a byte-identical second copy is kept and points at the first (`duplicate_of_upload_id`, D-008).
+- **`raw_rows` keep the cells exactly as read**, as a JSON array of text or null, with the line a person would look at.
+- **`row_results`: one per raw row.** Date, signed amount, quantity, product, severity, scope. Composite foreign keys bind its upload to its raw row's, and its branch to its upload's: a row cannot end up attributed to a branch other than its file's.
+- **`findings`: one per reason code**, with its context as a JSON object, on a row or (row null) on the file.
+
+**Enforced by the database:**
+
+- **Every foreign key is `ON DELETE RESTRICT`**, and triggers refuse `DELETE` and `TRUNCATE` on uploads, raw rows, row results and findings. Triggers also refuse any change to a raw row, and to an upload's bytes, fingerprint, name or branch. A row result *can* change: that is how a person's resolution lands.
+- **Scope as `CHECK` constraints**, mirroring `pipeline/validate._scope`: in totals → a date and an amount; in product figures → also in totals, with a product; in quantity figures → also in product figures, with a quantity. A rejected row counts nowhere. A held row may still count in the scope its code does not withhold (a held product match stays in the branch total), so the constraint is on *rejected*, not on *held*.
+- **A refund is never positive** (D-020).
+- **Branch settings that change how a file is read:** `opened_at` / `closed_at`; `return_convention` (`negative` or `rtn_note`, the two D-020 recognises; null until seen); `vat_basis` (`included`, `excluded_held`, `excluded_add_vat`) with `vat_rate` present **exactly** when a person decided to add VAT (D-021), as a fraction (0.16, not 16).
+
+**Migration 1 has no downgrade.** Undoing it would drop every upload and raw row. A development database is reset by recreating it.
+
+**The migration is written by hand and is the source of truth.** The models describe the same tables for queries; `tests/db/test_schema.py` compares them and fails on any difference. The 47 schema tests each try a breach (a delete, an edited raw row, a row under the wrong branch, a total without an amount, VAT as 16) and expect the database to refuse it. They run against real PostgreSQL 16: the triggers are the point, so a stand-in would test nothing. Locally they are skipped without a database; CI sets `MIRSAD_REQUIRE_DB=1`, so a missing database fails the build.
+
+**`docker compose up` migrates before the API starts** (AC-1). Checked from an empty volume.
+
+**Not in this task:** trading schedules (M-030), closures (M-031), holidays (M-032), the unverified-source marker (M-034), product spellings and resolutions (M-014, M-016), users (M-007). Each adds its own migration.
+
+**Developer messages, not user text.** The triggers' exception messages are for logs. The API will answer a refused write with an error code (NN-6).
+
+**Revisit if:** a real need to delete arises (a file uploaded to the wrong tenant, a legal request). That gets its own audited path with a recorded reason, never a relaxed trigger.

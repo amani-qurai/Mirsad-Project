@@ -1,0 +1,221 @@
+"""The schema (M-003): lineage first, because F8 outranks every other force (ADR-0001 §2).
+
+Every figure on the dashboard must trace back to the raw rows it came from. The chain is
+
+    branches ← uploads ← raw_rows ← row_results → products
+                    ↖ findings (on a row, or on the whole file)
+
+and the database, not the application, keeps it intact (DECISIONS.md D-025):
+
+- **Foreign keys everywhere, ON DELETE RESTRICT.** A row result points at its raw row
+  and, through a composite key, at the same upload and branch, so a row cannot end up
+  attributed to a branch other than its file's.
+- **Nothing is deleted (NN-7).** Triggers in the migration refuse DELETE and TRUNCATE on
+  uploads, raw rows, row results and findings, and refuse any change to what arrived:
+  a raw row's cells and an upload's bytes.
+- **Scope is a constraint, not a convention.** A row counted in totals has a date and an
+  amount; in product figures it also has a product; in quantity figures, also a
+  quantity. A rejected row counts nowhere.
+
+The migration (``migrations/versions/0001_lineage.py``) is written by hand and is the
+source of truth; these models describe the same tables for queries, and
+``tests/db/test_schema.py`` fails if the two ever disagree.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    Integer,
+    LargeBinary,
+    MetaData,
+    Numeric,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+# Stable constraint names, so a migration can name what it changes.
+NAMING = {
+    "ix": "ix_%(column_0_label)s",
+    "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_N_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
+SEVERITIES = ("warning", "held", "rejected")  # app.errors.Severity
+RETURN_CONVENTIONS = ("negative", "rtn_note")  # D-020
+VAT_BASES = ("included", "excluded_held", "excluded_add_vat")  # D-021
+FORMATS = ("xlsx", "csv", "docx")  # app.pipeline.readers.table.Format
+
+
+def _one_of(column: str, values: tuple[str, ...]) -> str:
+    return f"{column} IN ({', '.join(repr(v) for v in values)})"
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(naming_convention=NAMING)
+
+
+class Branch(Base):
+    __tablename__ = "branches"
+    __table_args__ = (
+        CheckConstraint("closed_at IS NULL OR opened_at IS NULL OR closed_at >= opened_at", name="closed_after_opened"),
+        CheckConstraint(f"return_convention IS NULL OR {_one_of('return_convention', RETURN_CONVENTIONS)}", name="return_convention"),
+        CheckConstraint(_one_of("vat_basis", VAT_BASES), name="vat_basis"),
+        # A rate exists exactly when a person decided to add VAT (D-021).
+        CheckConstraint("(vat_basis = 'excluded_add_vat') = (vat_rate IS NOT NULL)", name="vat_rate_with_decision"),
+        CheckConstraint("vat_rate IS NULL OR (vat_rate > 0 AND vat_rate < 1)", name="vat_rate_fraction"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[str] = mapped_column(Text, unique=True)  # a stable ASCII key: "nablus"
+    name: Mapped[str] = mapped_column(Text)  # as the client writes it
+    opened_at: Mapped[dt.date | None] = mapped_column(Date)  # None: open before our records
+    closed_at: Mapped[dt.date | None] = mapped_column(Date)
+    return_convention: Mapped[str | None] = mapped_column(Text)  # None: not yet seen
+    vat_basis: Mapped[str] = mapped_column(Text, server_default=text("'included'"))
+    vat_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 4))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Product(Base):
+    __tablename__ = "products"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)  # the first spelling seen; a person may rename it
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Upload(Base):
+    """One received file, with its bytes: it can always be read again (NN-7)."""
+
+    __tablename__ = "uploads"
+    __table_args__ = (
+        UniqueConstraint("id", "branch_id", name="uq_uploads_id_branch_id"),
+        CheckConstraint("size_bytes >= 0 AND octet_length(content) = size_bytes", name="size_matches_content"),
+        CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="sha256_hex"),
+        CheckConstraint(_one_of("detected_format", FORMATS), name="detected_format"),
+        CheckConstraint("header IS NULL OR jsonb_typeof(header) = 'array'", name="header_array"),
+        CheckConstraint("header_line IS NULL OR header_line >= 1", name="header_line_positive"),
+        CheckConstraint("period_end IS NULL OR period_start IS NULL OR period_end >= period_start", name="period_order"),
+        CheckConstraint("duplicate_of_upload_id IS NULL OR duplicate_of_upload_id <> id", name="not_own_duplicate"),
+        Index("ix_uploads_branch_id_sha256", "branch_id", "sha256"),  # is this file already here?
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    branch_id: Mapped[int] = mapped_column(ForeignKey("branches.id", ondelete="RESTRICT"))
+    file_name: Mapped[str] = mapped_column(Text)
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(Text)
+    content: Mapped[bytes] = mapped_column(LargeBinary)
+    declared_extension: Mapped[str] = mapped_column(Text)
+    detected_format: Mapped[str] = mapped_column(Text)
+    encoding: Mapped[str | None] = mapped_column(Text)
+    had_bom: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    delimiter: Mapped[str | None] = mapped_column(Text)
+    container: Mapped[str | None] = mapped_column(Text)  # sheet name, or "table 1" in Word
+    header: Mapped[list[Any] | None] = mapped_column(JSONB)
+    header_line: Mapped[int | None] = mapped_column(Integer)
+    period_start: Mapped[dt.date | None] = mapped_column(Date)  # the week the file covers (D-015)
+    period_end: Mapped[dt.date | None] = mapped_column(Date)
+    # Byte-identical to an earlier upload: kept, counted once (D-008).
+    duplicate_of_upload_id: Mapped[int | None] = mapped_column(ForeignKey("uploads.id", ondelete="RESTRICT"))
+    received_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RawRow(Base):
+    """A row exactly as the file presented it: cells as text or null, never cleaned."""
+
+    __tablename__ = "raw_rows"
+    __table_args__ = (
+        UniqueConstraint("upload_id", "line", name="uq_raw_rows_upload_id_line"),
+        UniqueConstraint("id", "upload_id", name="uq_raw_rows_id_upload_id"),
+        CheckConstraint("line >= 1", name="line_positive"),
+        CheckConstraint("jsonb_typeof(cells) = 'array'", name="cells_array"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    upload_id: Mapped[int] = mapped_column(ForeignKey("uploads.id", ondelete="RESTRICT"))
+    line: Mapped[int] = mapped_column(Integer)  # where a person would look in the original file
+    cells: Mapped[list[Any]] = mapped_column(JSONB)
+
+
+class RowResult(Base):
+    """What reading one raw row produced. Exactly one per raw row."""
+
+    __tablename__ = "row_results"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["raw_row_id", "upload_id"], ["raw_rows.id", "raw_rows.upload_id"],
+            name="fk_row_results_raw_row_upload", ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["upload_id", "branch_id"], ["uploads.id", "uploads.branch_id"],
+            name="fk_row_results_upload_branch", ondelete="RESTRICT",
+        ),
+        CheckConstraint(f"severity IS NULL OR {_one_of('severity', SEVERITIES)}", name="severity"),
+        # Scope: each level needs the one before it, and the values it counts (validate._scope).
+        CheckConstraint("NOT in_total OR (sale_date IS NOT NULL AND amount IS NOT NULL)", name="total_has_date_and_amount"),
+        CheckConstraint("NOT in_product OR (in_total AND product_id IS NOT NULL)", name="product_needs_total_and_product"),
+        CheckConstraint("NOT in_quantity OR (in_product AND quantity IS NOT NULL)", name="quantity_needs_product_and_quantity"),
+        CheckConstraint("severity IS DISTINCT FROM 'rejected' OR NOT (in_total OR in_product OR in_quantity)", name="rejected_counts_nowhere"),
+        # A refund is a negative amount, however the till wrote it (D-020).
+        CheckConstraint("NOT is_return OR amount IS NULL OR amount <= 0", name="return_not_positive"),
+        Index("ix_row_results_branch_id_sale_date", "branch_id", "sale_date"),  # totals by branch and period
+        Index("ix_row_results_upload_id", "upload_id"),
+    )
+
+    raw_row_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    upload_id: Mapped[int] = mapped_column(BigInteger)
+    branch_id: Mapped[int] = mapped_column(Integer)
+    severity: Mapped[str | None] = mapped_column(Text)  # the worst finding; None: clean
+    in_total: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    in_product: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    in_quantity: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    sale_date: Mapped[dt.date | None] = mapped_column(Date)  # certain or inferred, never guessed
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))  # signed
+    quantity: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
+    is_return: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"))
+    txn_id: Mapped[str | None] = mapped_column(Text)  # as the till wrote it
+
+
+class Finding(Base):
+    """One reason code with its context, on a row or on the whole file."""
+
+    __tablename__ = "findings"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["raw_row_id", "upload_id"], ["raw_rows.id", "raw_rows.upload_id"],
+            name="fk_findings_raw_row_upload", ondelete="RESTRICT",
+        ),
+        CheckConstraint(_one_of("severity", SEVERITIES), name="severity"),
+        CheckConstraint("jsonb_typeof(context) = 'object'", name="context_object"),
+        Index("ix_findings_upload_id", "upload_id"),
+        Index("ix_findings_raw_row_id", "raw_row_id"),
+        Index("ix_findings_code", "code"),  # the report groups by reason
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    upload_id: Mapped[int] = mapped_column(ForeignKey("uploads.id", ondelete="RESTRICT"))
+    raw_row_id: Mapped[int | None] = mapped_column(BigInteger)  # None: about the whole file
+    code: Mapped[str] = mapped_column(Text)  # an app.errors.ErrorCode
+    severity: Mapped[str] = mapped_column(Text)
+    context: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
