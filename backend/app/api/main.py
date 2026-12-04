@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.auth import router as auth_router
 from app.api.queue import router as queue_router
+from app.api.reports import router as reports_router
 from app.api.uploads import read_in_background, router
 from app.db import engine
 from app.errors import ErrorCode, MirsadError
@@ -31,6 +32,7 @@ STATUS = {
     ErrorCode.AUTH_INVALID: 401,
     ErrorCode.AUTH_FORBIDDEN: 403,
     ErrorCode.UPLOAD_NOT_FOUND: 404,
+    ErrorCode.WEEK_NOT_FOUND: 404,
     ErrorCode.PRODUCT_NOT_FOUND: 404,
     ErrorCode.RESOLUTION_NOT_FOUND: 404,
     ErrorCode.QUESTION_NOT_OPEN: 409,
@@ -63,6 +65,7 @@ app = FastAPI(title="Mirsad API", version="0.1.0", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(router)
 app.include_router(queue_router)
+app.include_router(reports_router)
 
 
 @app.exception_handler(MirsadError)

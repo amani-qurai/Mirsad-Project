@@ -36,6 +36,7 @@
     "UPLOAD_BRANCH_MISMATCH": "The file name {file} says it belongs to {from_name}, and you chose {chosen}. It was not stored until they agree.",
     "UPLOAD_TOO_LARGE": "{file} is larger than {max_mb} MB, so it was not stored. Weekly branch files are far smaller; check it is the right file.",
     "UPLOAD_NOT_FOUND": "There is no uploaded file number {id}.",
+    "WEEK_NOT_FOUND": "No file has arrived for the week starting {week}.",
     "QUESTION_NOT_OPEN": "There is no open question about {spelling}. It may have just been answered; refresh the list.",
     "VAT_QUESTION_NOT_OPEN": "No file from {branch} is waiting for a VAT decision. It may have just been answered; refresh the list.",
     "DATE_FORMAT_QUESTION_NOT_OPEN": "{file} is not waiting for its date format to be confirmed. It may have just been answered; refresh the list.",

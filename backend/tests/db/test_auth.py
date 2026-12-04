@@ -26,7 +26,7 @@ def suha(database_url: str) -> TestClient:
 
 
 PROTECTED = [
-    ("get", "/branches"), ("get", "/queue"), ("get", "/resolutions"), ("get", "/uploads/1"), ("get", "/auth/me"),
+    ("get", "/branches"), ("get", "/reports/weeks"), ("get", "/reports/weeks/2026-11-14"), ("get", "/queue"), ("get", "/resolutions"), ("get", "/uploads/1"), ("get", "/auth/me"),
     ("post", "/uploads"), ("post", "/queue/products/answer"), ("post", "/queue/vat/answer"),
     ("post", "/queue/date-format/answer"), ("post", "/resolutions/1/reverse"),
 ]
