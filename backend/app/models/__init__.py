@@ -98,6 +98,27 @@ class Branch(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+UNVERIFIED_REASONS = ("hand_recorded",)  # D-034
+
+
+class UnverifiedPeriod(Base):
+    """A span of a branch's sales no till recorded (M-034, D-003): read, kept and shown,
+    and never in a comparison, a ranking or a combined total."""
+
+    __tablename__ = "unverified_periods"
+    __table_args__ = (
+        CheckConstraint(_one_of("reason", UNVERIFIED_REASONS), name="reason"),
+        CheckConstraint("ends_on IS NULL OR ends_on >= starts_on", name="ends_after_start"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    branch_id: Mapped[int] = mapped_column(ForeignKey("branches.id", ondelete="RESTRICT"), index=True)
+    starts_on: Mapped[dt.date] = mapped_column(Date)
+    ends_on: Mapped[dt.date | None] = mapped_column(Date)  # None: still unverified
+    reason: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Product(Base):
     __tablename__ = "products"
 

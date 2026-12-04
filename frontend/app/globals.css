@@ -981,3 +981,28 @@ section[id] {
     display: none;
   }
 }
+
+/* Hand-recorded, not verified (M-034): its own colour, never green, never added in. */
+.finding.unverified {
+  border-inline-start-color: #6d28d9;
+  background: #f5f3ff;
+}
+
+.badge.unverified {
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+
+.summary > div.unverified {
+  border-style: dashed;
+  border-color: #c4b5fd;
+  background: #faf9ff;
+}
+
+.summary > div.unverified::before {
+  background: #6d28d9;
+}
+
+.summary > div.unverified dd.amount {
+  color: #6d28d9;
+}

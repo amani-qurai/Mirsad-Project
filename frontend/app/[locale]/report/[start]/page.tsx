@@ -70,6 +70,15 @@ export default async function ReportWeek({ params }: Props) {
           <dt>{t("outsideProducts")}</dt>
           <dd className="amount">{money(week.worth.outside_product_figures)}</dd>
         </div>
+        {week.unverified.branches.length > 0 && (
+          <div className="unverified">
+            <dt>
+              {t("unverifiedFigure")} · <NameList locale={locale} names={week.unverified.branches.map(branchName)} />
+            </dt>
+            <dd className="amount">{money(week.unverified.in_totals)}</dd>
+            <dd className="muted">{t("unverifiedNote")}</dd>
+          </div>
+        )}
       </dl>
 
       <p className={week.branches_missing.length > 0 ? "notice held" : "notice"}>
@@ -138,9 +147,13 @@ function FileCard({ file, locale, names, t, reasons, errors }: {
     <li className={`card file ${file.attention}`}>
       <div className="file-head">
         <span className={`badge ${file.attention}`}>{t(`attention.${file.attention}`)}</span>
+        {file.unverified && <span className="badge unverified">{t("unverifiedBadge")}</span>}
         <strong>{names.get(file.branch) ?? file.branch}</strong>
         <bdi className="muted">{file.file_name}</bdi>
       </div>
+      {file.unverified && (
+        <p className="finding unverified">{t("unverifiedFile", { branch: names.get(file.branch) ?? file.branch })}</p>
+      )}
       {file.status === "failed" && <p className="finding rejected">{t("failed")}</p>}
       {(file.status === "received" || file.status === "processing") && <p className="muted">{t("waiting")}</p>}
       {file.file_findings.map((f, i) => (

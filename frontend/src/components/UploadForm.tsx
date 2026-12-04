@@ -139,6 +139,7 @@ function SentFile({ item, names }: { item: Sent; names: Map<string, string> }) {
 
 function Outcome({ upload, names }: { upload: Upload; names: Map<string, string> }) {
   const t = useTranslations("upload");
+  const report = useTranslations("report");
   const errors = useTranslations("errors");
   const locale = localeOf(useLocale());
   if (upload.status === "failed") return <p className="error">{t("failed")}</p>;
@@ -147,6 +148,9 @@ function Outcome({ upload, names }: { upload: Upload; names: Map<string, string>
     <>
       {upload.period.start && (
         <p className="muted">{t("week", { start: formatDate(locale, upload.period.start) })}</p>
+      )}
+      {upload.unverified && (
+        <p className="finding unverified">{report("unverifiedFile", { branch: names.get(upload.branch) ?? upload.branch })}</p>
       )}
       {findings.map((f, i) => (
         <p key={i} className={`finding ${f.severity}`}>
