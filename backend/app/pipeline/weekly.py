@@ -63,7 +63,7 @@ def weeks(engine: Engine) -> dict[str, Any]:
         "weeks": [{"start": w.period_start.isoformat(), "end": w.period_end.isoformat() if w.period_end else None,
                    "files": w.files, "branches": w.branches} for w in found],
         "undated": [{"upload_id": u.id, "file_name": u.file_name, "branch": u.branch,
-                     "received_at": u.received_at.isoformat()} for u in undated],
+                     "received_at": u.received_at.isoformat(), "unverified": u.unverified} for u in undated],
     }
 
 
@@ -99,7 +99,7 @@ def week(engine: Engine, start: dt.date) -> dict[str, Any] | None:
         codes = codes_by_file[f.id]
         listed.append({
             "upload_id": f.id, "branch": f.branch, "file_name": f.file_name, "status": f.status,
-            "uploaded_by": f.uploaded_by, "duplicate_of": f.duplicate_of_upload_id,
+            "uploaded_by": f.uploaded_by, "duplicate_of": f.duplicate_of_upload_id, "unverified": f.unverified,
             "detected_format": f.detected_format, "date_order": f.date_order,
             "attention": attention(f, by_file[f.id], needing.get(f.id, 0)),
             "rows": {**{k: getattr(f, k) for k in ROWS}, "rows_needing_a_look": needing.get(f.id, 0)},
@@ -114,12 +114,23 @@ def week(engine: Engine, start: dt.date) -> dict[str, Any] | None:
 
     counted = [x for x in listed if x["attention"] != "copy"]
     sent = {x["branch"] for x in counted}
+    # Hand-recorded files (M-034, D-034) are listed, read and checked like any other, and
+    # kept out of the week's combined figures: those are added up across branches, and a
+    # figure nobody can verify is not added to ones that can be. Their own total is stated
+    # beside, said to be unverified.
+    verified = [x for x in counted if not x["unverified"]]
+    unverified = [x for x in counted if x["unverified"]]
     return {
         "week": {"start": start.isoformat(), "end": (start + dt.timedelta(days=6)).isoformat()},
         "files": listed,
         "branches_missing": [b for b in every_branch if b not in sent],
         "by_attention": {a: sum(x["attention"] == a for x in listed) for a in ORDER},
-        "rows": {k: sum(x["rows"][k] for x in counted) for k in (*ROWS, "rows_needing_a_look")},
-        "worth": {k: str(sum((Decimal(x["worth"][k]) for x in counted), Decimal("0.00"))) for k in MONEY},
+        "rows": {k: sum(x["rows"][k] for x in verified) for k in (*ROWS, "rows_needing_a_look")},
+        "worth": {k: str(sum((Decimal(x["worth"][k]) for x in verified), Decimal("0.00"))) for k in MONEY},
+        "unverified": {
+            "branches": sorted({x["branch"] for x in unverified}),
+            "rows_in_totals": sum(x["rows"]["rows_in_totals"] for x in unverified),
+            "in_totals": str(sum((Decimal(x["worth"]["in_totals"]) for x in unverified), Decimal("0.00"))),
+        },
         "codes": dict(sorted(week_codes.items(), key=lambda kv: (kv[1]["informational"], -kv[1]["rows"], kv[0]))),
     }

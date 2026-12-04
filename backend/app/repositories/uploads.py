@@ -10,9 +10,10 @@ from decimal import Decimal
 from pathlib import PurePath
 from typing import Any
 
-from sqlalchemy import Connection, and_, case, func, insert, or_, select, update
+from sqlalchemy import Connection, Date, and_, case, cast, func, insert, or_, select, update
 
-from app.models import Branch, Finding, RawRow, Resolution, RowResult, Upload
+from app.config import TIME_ZONE
+from app.models import Branch, Finding, RawRow, Resolution, RowResult, UnverifiedPeriod, Upload
 
 
 def _json(value: Any) -> str:
@@ -187,11 +188,26 @@ def current_finding() -> Any:
     )
 
 
+def unverified_source() -> Any:
+    """True for an upload whose branch and week fall in an unverified period (M-034, D-034):
+    hand-recorded sales, kept and shown, never compared or added to another branch's.
+    A file with no week in its name is placed by the day it arrived, on Hebron's calendar."""
+    arrived = cast(func.timezone(TIME_ZONE, Upload.received_at), Date)
+    first = func.coalesce(Upload.period_start, arrived)
+    last = func.coalesce(Upload.period_end, Upload.period_start, arrived)
+    return (
+        select(UnverifiedPeriod.id)
+        .where(UnverifiedPeriod.branch_id == Upload.branch_id, UnverifiedPeriod.starts_on <= last,
+               or_(UnverifiedPeriod.ends_on.is_(None), UnverifiedPeriod.ends_on >= first))
+        .exists()
+    )
+
+
 def summary(conn: Connection, upload: int) -> dict[str, Any] | None:
     row = conn.execute(
         select(Upload.id, Upload.file_name, Upload.status, Upload.detected_format, Upload.received_at,
                Upload.processed_at, Upload.duplicate_of_upload_id, Upload.period_start, Upload.period_end,
-               Upload.uploaded_by,
+               Upload.uploaded_by, unverified_source().label("unverified"),
                Branch.code.label("branch"))
         .join(Branch, Branch.id == Upload.branch_id).where(Upload.id == upload)
     ).one_or_none()
@@ -222,7 +238,7 @@ def summary(conn: Connection, upload: int) -> dict[str, Any] | None:
         "id": row.id, "branch": row.branch, "file_name": row.file_name, "status": row.status,
         "detected_format": row.detected_format, "received_at": iso(row.received_at),
         "processed_at": iso(row.processed_at), "duplicate_of": row.duplicate_of_upload_id,
-        "uploaded_by": row.uploaded_by,
+        "uploaded_by": row.uploaded_by, "unverified": row.unverified,
         "period": {"start": iso(row.period_start), "end": iso(row.period_end)},
         "rows": {k: getattr(counts, k) for k in ("rows_in", "rows_kept", "rows_rejected", "rows_held", "rows_in_totals")},
         "total_amount": str(counts.total_amount),  # a decimal string: formatted by the interface (NN-4)

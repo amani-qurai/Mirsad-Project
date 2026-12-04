@@ -12,6 +12,7 @@ export type Upload = {
   file_name: string;
   status: UploadStatus;
   duplicate_of: number | null;
+  unverified: boolean;
   period: { start: string | null; end: string | null };
   rows: { rows_in: number; rows_kept: number; rows_rejected: number; rows_held: number; rows_in_totals: number };
   total_amount: string;

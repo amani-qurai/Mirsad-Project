@@ -28,6 +28,8 @@ export type WeekFile = {
   file_name: string;
   status: "received" | "processing" | "read" | "failed";
   duplicate_of: number | null;
+  /** Hand-recorded (M-034): read and shown, never added to another branch's figure. */
+  unverified: boolean;
   attention: Attention;
   rows: Rows;
   dates_inferred_rows: number;
@@ -43,6 +45,7 @@ export type Week = {
   by_attention: Record<Attention, number>;
   rows: Rows;
   worth: Money;
+  unverified: { branches: string[]; rows_in_totals: number; in_totals: string };
   codes: Record<string, { severity: Severity; rows: number; files: number; informational: boolean }>;
 };
 

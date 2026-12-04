@@ -90,7 +90,11 @@
       "held": "Held",
       "rejected": "Rejected"
     },
-    "linesHeader": "Lines"
+    "linesHeader": "Lines",
+    "unverifiedFigure": "Hand-recorded, not verified",
+    "unverifiedNote": "Not in the figures beside it, nor in any comparison.",
+    "unverifiedBadge": "Hand-recorded",
+    "unverifiedFile": "{branch}'s sales have been typed in by hand since its till stopped. They are read and shown here, but not verified, and left out of every comparison, ranking and combined total."
   },
   "questions": {
     "title": "Questions waiting on a decision",

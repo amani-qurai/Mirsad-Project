@@ -10,7 +10,7 @@ from sqlalchemy import Connection, Numeric, and_, cast, func, select
 
 from app.errors import ErrorCode
 from app.models import Branch, Finding, RowResult, Upload
-from app.repositories.uploads import current_finding
+from app.repositories.uploads import current_finding, unverified_source
 
 # Said once per file, not counted beside warnings that need a person (D-016's revisit).
 INFORMATIONAL = (ErrorCode.DATE_FORMAT_INFERRED.value,)
@@ -28,7 +28,8 @@ def weeks(conn: Connection) -> list[Any]:
 def undated(conn: Connection) -> list[Any]:
     """Uploads whose name gave no week: listed, never left out of sight."""
     return conn.execute(
-        select(Upload.id, Upload.file_name, Branch.code.label("branch"), Upload.received_at)
+        select(Upload.id, Upload.file_name, Branch.code.label("branch"), Upload.received_at,
+               unverified_source().label("unverified"))
         .join(Branch, Branch.id == Upload.branch_id)
         .where(Upload.period_start.is_(None)).order_by(Upload.id)
     ).all()
@@ -61,7 +62,8 @@ def files_of_week(conn: Connection, week_start: dt.date) -> list[Any]:
     )
     return conn.execute(
         select(Upload.id, Upload.file_name, Upload.status, Upload.uploaded_by, Upload.duplicate_of_upload_id,
-               Upload.detected_format, Upload.date_order, Branch.code.label("branch"), *[
+               Upload.detected_format, Upload.date_order, Branch.code.label("branch"),
+               unverified_source().label("unverified"), *[
                    func.coalesce(c, 0).label(c.name) for c in rows.c if c.name != "upload_id"])
         .join(Branch, Branch.id == Upload.branch_id)
         .outerjoin(rows, rows.c.upload_id == Upload.id)

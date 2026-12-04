@@ -603,3 +603,24 @@ Within one step, the file with the most money missing from the totals comes firs
 The time itself is not kept: block one counts days, and the raw row keeps the value exactly as it arrived (NN-7). An ambiguous date keeps both readings, each moved to Hebron, for a person to choose (D-015 unchanged).
 
 **One zone for all eleven branches.** They are all in Palestine. A branch in another zone would need its own setting; nothing assumes otherwise silently, because the zone is a named setting, not a literal in a date rule.
+
+## D-034 — Tulkarem's hand-recorded weeks are shown, and never added to anything
+
+**Decided:** 4 Dec 2026 · **By:** the team, building M-034 (carries out D-003)
+
+**The marker is a branch-period** (`unverified_periods`, migration 0008): a span of a branch's sales no till recorded, with its reason (`hand_recorded`). It is never deleted; when the new till arrives the period is closed by setting `ends_on`, and later weeks count like any other.
+
+**Tulkarem from 1 August 2026, open-ended.** The till died "in August" (RANIA-MEETING); the day was not given. The first of the month is the cautious reading: marking a verified week as unverified hides nothing, while the reverse would put a hand-typed figure into a ranking.
+
+**What it changes now:**
+
+| Where | What |
+|---|---|
+| A Tulkarem file in the period | Read and checked like any other: findings, held, rejected, its own branch total. Marked `unverified`, with a sentence on the file saying why |
+| The week's combined figures | **Exclude it.** They are added up across branches, and a figure nobody can verify is not added to ones that can be. Its total is stated beside them, as hand-recorded and not verified |
+| Its held and rejected money | Shown on its own file card, not in the week's held / rejected figures |
+| A file with no week in its name | Placed by the day it arrived, on Hebron's calendar (D-033) |
+
+**For later tasks:** M-018 aggregates and M-020 rankings read the same marker (`unverified_source()` in `repositories/uploads.py`) and must leave these rows out of every comparison and ranking; the indicative total appears only on the branch's own figure.
+
+**Real files, week of 1 November:** branch totals ₪1,424,662.21 without Tulkarem, and Tulkarem's ₪81,916.73 stated beside them (together the ₪1,506,578.94 before this change).
