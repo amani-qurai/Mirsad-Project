@@ -624,3 +624,32 @@ The time itself is not kept: block one counts days, and the raw row keeps the va
 **For later tasks:** M-018 aggregates and M-020 rankings read the same marker (`unverified_source()` in `repositories/uploads.py`) and must leave these rows out of every comparison and ranking; the indicative total appears only on the branch's own figure.
 
 **Real files, week of 1 November:** branch totals ₪1,424,662.21 without Tulkarem, and Tulkarem's ₪81,916.73 stated beside them (together the ₪1,506,578.94 before this change).
+
+## D-035 — Branch figures for any range: ranked only when whole, compared only when fair
+
+**Decided:** 5 Dec 2026 · **By:** the team, building M-018
+
+`GET /aggregates/branches?start=&end=` gives every branch's total for any range the client chooses ("a quarter, a season, since we opened the new branch", ANSWERS). The comparison is the same number of days just before, unless `compare_start` and `compare_end` name another. Product figures wait for block two (PROJECT-PLAN §7.1: the review is about branches).
+
+**Every figure carries its completeness block** (IMPACT §3.1), for the period and for its comparison:
+
+| Part | What it says |
+|---|---|
+| `outside_product` | In the total, not in product figures: the client's own sentence, "includes 34 rows with no product, worth ₪2,100" |
+| `held` | Out of the total until a person answers |
+| `rejected` | Out of everything; `rows_amount_unknown` because a rejected row's money may not be readable |
+| `days` | Trading days (not Friday, not before the branch opened or after it closed), the ones **no usable file covers**, named, and the ones still to come |
+| `files_unread` / `files_unusable` / `files_without_returns` | Files that arrived and gave nothing yet, or say the branch refunded nothing (the total may be too high) |
+| `unverified` | The hand-recorded part (D-034) |
+
+**A row whose date could not be read is placed by its file.** It may belong to any day the file covers, so it is stated for every range the file touches. Stating it twice is honest; leaving it out of both is not.
+
+**Ranked only when whole.** A branch is left out of the ranking, and listed after it with the reason, when its figure is hand-recorded (`unverified`), it sent nothing usable (`no_figures`), a trading day has no file (`days_missing`), or money is held out of its total (`held`). Product questions do not stop a ranking: those rows are in the total already. Found on the real files: Qalqilya was tenth at ₪0, with ₪116,731.15 waiting on the VAT answer. A branch at the bottom because of a broken file is the failure that nearly closed one.
+
+**A change is given only when fair**, otherwise the reason: `unverified`, `not_open` (the branch opened inside the comparison period: no −100% against days it did not exist, IMPACT §3.4), `no_trading_days`, `days_missing`, `held`. A rate is given only against a positive figure. All branches together give a change only when every branch is whole on both sides.
+
+**Not known yet, and the safe direction meanwhile.** Holidays (M-032), closures (M-031) and each branch's own trading week (M-030) are later tasks. Until then a holiday is a trading day with no file: the change is withheld, never computed against a missing day. Friday is closed everywhere (`CLOSED_WEEKDAYS` in configuration).
+
+**New code, both locales:** `RANGE_INVALID` (400), a range that ends before it starts. The interface now shows `start`, `end` and `week` in an error as days.
+
+**Real files, 1–7 November:** nine branches ranked, from Hebron ₪221,644.75 to Salfit ₪88,815.94, each compared with 25–31 October; Qalqilya held, Tulkarem unverified; all branches ₪1,424,662.21, with the change withheld while Qalqilya's money is held.

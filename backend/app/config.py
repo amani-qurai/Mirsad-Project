@@ -14,6 +14,11 @@ from decimal import Decimal
 # elsewhere would need its own, and nothing here assumes otherwise silently.
 TIME_ZONE = "Asia/Hebron"
 
+# The trading week runs Saturday to Thursday; Friday is closed at every branch (CLAUDE.md).
+# Python's weekday numbers: Monday is 0, Friday is 4. A branch's own schedule (Ramallah's
+# Sunday morning, Hebron's early Thursday) is M-030's, and will be data, not this.
+CLOSED_WEEKDAYS = (4,)
+
 # Palestinian VAT. Used only to *suggest* the correction for a branch whose
 # amounts are pre-VAT; the correction itself is a person's decision (D-021).
 VAT_RATE = Decimal("0.16")
