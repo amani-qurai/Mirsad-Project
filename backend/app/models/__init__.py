@@ -144,6 +144,33 @@ class TradingHours(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+CLOSED_DAY_KINDS = ("holiday", "closure")  # D-039; closures added by a person are M-031's
+
+
+class ClosedDay(Base):
+    """Days a branch, or every branch, did not trade (M-032, D-039): a holiday, or a closure.
+    Not a missing file: a day nobody could have sold on is not a day with no figures. A row
+    with no branch applies to all eleven. ``every_year`` repeats it on the same dates."""
+
+    __tablename__ = "closed_days"
+    __table_args__ = (
+        CheckConstraint(_one_of("kind", CLOSED_DAY_KINDS), name="kind"),
+        CheckConstraint("ends_on >= starts_on", name="ends_after_start"),
+        # A yearly span stays inside one year, so it can be moved to any year whole.
+        CheckConstraint("NOT every_year OR EXTRACT(YEAR FROM ends_on) = EXTRACT(YEAR FROM starts_on)",
+                        name="every_year_within_a_year"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    branch_id: Mapped[int | None] = mapped_column(ForeignKey("branches.id", ondelete="RESTRICT"), index=True)
+    starts_on: Mapped[dt.date] = mapped_column(Date)
+    ends_on: Mapped[dt.date] = mapped_column(Date)
+    every_year: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    kind: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)  # as a person would say it: «عيد الميلاد»
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Product(Base):
     __tablename__ = "products"
 

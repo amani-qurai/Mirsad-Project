@@ -52,7 +52,8 @@ def test_a_branch_total_carries_what_it_is_missing(client: TestClient) -> None:
     assert completeness["rejected"] == {"rows": 1, "amount": "8.00", "rows_amount_unknown": 0, "rows_date_unknown": 1}
     assert completeness["held"]["rows"] == 0
     assert completeness["days"] == {"trading": 6, "without_figures": [], "not_yet": 0,
-                                    "hours": "66", "standard_hours": "66", "hours_known": True}
+                                    "hours": "66", "standard_hours": "66", "hours_known": True,
+                                    "closed": []}
     assert nablus["rank"] == 1 and nablus["not_ranked"] is None
 
 
@@ -214,3 +215,40 @@ def test_hours_are_never_deleted_and_a_change_keeps_the_past(client: TestClient)
     assert days["hours"] == "62"  # 11 + 11 on Saturday and Sunday, then 10 a day for four
     before = of(figures(client, start="2026-11-07", end="2026-11-13"), "nablus")["current"]["completeness"]["days"]
     assert before["hours"] == "66"
+
+
+# ── Holidays (M-032, D-039) ──────────────────────────────────────────────────────
+
+CHRISTMAS_WEEK = {"start": "2026-12-19", "end": "2026-12-25"}
+
+
+def test_bethlehem_is_closed_for_christmas_every_year_and_it_is_not_a_missing_day(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(aggregates, "today", lambda: dt.date(2027, 1, 5))
+    result = figures(client, **CHRISTMAS_WEEK)
+    bethlehem = of(result, "bethlehem")["current"]["completeness"]["days"]
+    assert bethlehem["closed"] == [{"day": "2026-12-24", "kind": "holiday", "name": "عيد الميلاد"}]
+    assert bethlehem["trading"] == 5 and "2026-12-24" not in bethlehem["without_figures"]
+    assert bethlehem["hours"] == "55"
+    nablus = of(result, "nablus")["current"]["completeness"]["days"]
+    assert nablus["closed"] == [] and nablus["trading"] == 6  # no other branch closes
+    # In 2027 the 24th is a Friday, closed anyway; the 25th and 26th are the holiday's.
+    next_year = of(figures(client, start="2027-12-24", end="2027-12-30"), "bethlehem")
+    assert [c["day"] for c in next_year["current"]["completeness"]["days"]["closed"]] == ["2027-12-25", "2027-12-26"]
+
+
+def test_a_holiday_for_every_branch(client: TestClient) -> None:
+    with db.engine().begin() as conn:
+        conn.execute(sa.text("INSERT INTO closed_days (starts_on, ends_on, kind, name) "
+                             "VALUES (DATE '2026-11-15', DATE '2026-11-16', 'holiday', 'عطلة')"))
+    upload(client, "nablus-2026-11-14.csv", NABLUS)
+    for b in figures(client, **WEEK)["branches"]:
+        assert [c["day"] for c in b["current"]["completeness"]["days"]["closed"]] == ["2026-11-15", "2026-11-16"]
+    assert of(figures(client, **WEEK), "nablus")["current"]["completeness"]["days"]["trading"] == 4
+
+
+def test_holidays_are_never_deleted() -> None:
+    with pytest.raises(sa.exc.DBAPIError, match="mirsad"):
+        with db.engine().begin() as conn:
+            conn.execute(sa.text("DELETE FROM closed_days"))

@@ -10,8 +10,8 @@ from sqlalchemy import Connection, Date, Numeric, and_, cast, func, or_, select
 
 from app.config import TIME_ZONE
 from app.errors import ErrorCode, Severity
-from app.domain.periods import Opening
-from app.models import Branch, Finding, RawRow, RowResult, TradingHours, Upload
+from app.domain.periods import Closed, Opening
+from app.models import Branch, ClosedDay, Finding, RawRow, RowResult, TradingHours, Upload
 from app.repositories.uploads import current_finding, unverified_source
 
 
@@ -29,6 +29,15 @@ def schedules(conn: Connection) -> dict[int, list[Opening]]:
                         .order_by(h.branch_id, h.weekday, h.id))
     for r in rows:
         found.setdefault(r.branch_id, []).append(Opening(r.weekday, r.opens, r.closes, r.valid_from, r.valid_to))
+    return found
+
+
+def closures(conn: Connection) -> dict[int | None, list[Closed]]:
+    """Holidays and closures on record (M-032), by branch; None: every branch's."""
+    c = ClosedDay
+    found: dict[int | None, list[Closed]] = {}
+    for r in conn.execute(select(c.branch_id, c.starts_on, c.ends_on, c.kind, c.name, c.every_year).order_by(c.id)):
+        found.setdefault(r.branch_id, []).append(Closed(r.starts_on, r.ends_on, r.kind, r.name, r.every_year))
     return found
 
 

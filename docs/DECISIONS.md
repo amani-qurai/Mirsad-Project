@@ -705,3 +705,15 @@ The time itself is not kept: block one counts days, and the raw row keeps the va
 **A branch with no hours on record** trades every day but Friday at the standard day, flagged `hours_known: false`: an unknown is never shown as a shortfall, and never hides a missing file.
 
 **Real files, 1–7 November:** Hebron 61 of 66 hours, Ramallah 63, Qalqilya 60, Salfit 54; Jericho 66 (shifted, not shorter); the rest 66. Exactly the client's table.
+
+## D-039 — Holidays are data; a day nobody could trade on is not a missing day
+
+**Decided:** 6 Dec 2026 · **By:** the team, building M-032
+
+**`closed_days`** (migration 0010): days a branch did not trade, with why (`holiday` or `closure`) and a name as a person would say it. No branch: every branch. `every_year`: the same dates each year (a yearly span stays inside one year). Never deleted.
+
+**Seeded with the one dated holiday:** Bethlehem, 24–26 December, every year (CLIENT-REPLY-003 §3). **Eid al-Fitr and Eid al-Adha are not seeded.** The client gave their length (four days each) but not their dates, which follow the moon and are announced locally; a date that only looks exact is the kind of figure this project refuses to invent. They are added as data when known (M-031 gives the way to add them). Neither Eid falls inside the files we hold (August to November 2026).
+
+**A holiday or closure on record is not a trading day**, so it is neither a missing day nor part of the hours (D-038). Each figure's `days.closed` names the days and why, and the branches screen says so: "Closed for عيد الميلاد, 2 trading days, not counted as missing". A holiday not yet on record still counts as a day with no file: the comparison is withheld, never computed against it (D-035).
+
+**Checked:** 20–26 December 2025, Bethlehem: four days with no file and two closed for Christmas (the 26th is a Friday), where before it showed six days missing.
