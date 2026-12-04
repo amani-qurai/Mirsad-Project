@@ -12,9 +12,12 @@ Usage:
     python scripts/check_locale_parity.py
     python scripts/check_locale_parity.py path/to/messages
 
+It also fails when a key's two translations use different placeholders: an Arabic
+sentence that dropped {total} renders without its number, and has the key all the same.
+
 Exit codes:
     0  locales agree (or the locale files do not exist yet)
-    1  keys differ, or a value is empty
+    1  keys differ, a value is empty, or placeholders differ
     2  a file could not be read or parsed
 """
 
@@ -85,6 +88,87 @@ def load(path: Path) -> dict[str, object]:
     return flatten(data)
 
 
+_BRANCHING = {"plural", "select", "selectordinal"}
+
+
+def icu_arguments(message: str) -> set[str]:
+    """The argument names an ICU message uses: `{file}`, `{count, plural, ...}`, and the
+    arguments inside plural/select branches. Branch selectors (`one`, `other`, `=0`) and
+    branch text are not arguments. `'{...}'` is ICU's quoted literal and is skipped.
+
+    A translation that drops `{total}` still has the key, so a key-set comparison passes
+    it, and the sentence renders without its number. This makes that a build failure.
+    """
+    names: set[str] = set()
+
+    def text(i: int, stop_at_brace: bool) -> int:
+        # Message text until the end, or until the `}` that closes a branch.
+        while i < len(message):
+            ch = message[i]
+            if ch == "'" and i + 1 < len(message) and message[i + 1] in "{}":
+                end = message.find("'", i + 1)
+                i = len(message) if end == -1 else end + 1
+            elif ch == "{":
+                i = argument(i + 1)
+            elif ch == "}" and stop_at_brace:
+                return i + 1
+            else:
+                i += 1
+        return i
+
+    def argument(i: int) -> int:
+        # After `{`: name, then `}` or `, type` with an optional style or branches.
+        j = i
+        while j < len(message) and message[j] not in ",}":
+            j += 1
+        name = message[i:j].strip()
+        if name:
+            names.add(name)
+        if j >= len(message) or message[j] == "}":
+            return j + 1
+        k = j + 1
+        while k < len(message) and message[k] not in ",}":
+            k += 1
+        kind = message[j + 1 : k].strip()
+        if k >= len(message) or message[k] == "}":
+            return k + 1
+        if kind not in _BRANCHING:  # `{n, number, ::currency/ILS}`: skip the style
+            depth, k = 1, k + 1
+            while k < len(message) and depth:
+                depth += {"{": 1, "}": -1}.get(message[k], 0)
+                k += 1
+            return k
+        k += 1
+        while k < len(message):  # selector {branch} selector {branch} ... }
+            while k < len(message) and message[k].isspace():
+                k += 1
+            if k < len(message) and message[k] == "}":
+                return k + 1
+            while k < len(message) and message[k] != "{" and message[k] != "}":
+                k += 1  # the selector: one, few, other, =0, offset:1, a select key
+            if k < len(message) and message[k] == "{":
+                k = text(k + 1, stop_at_brace=True)
+        return k
+
+    text(0, stop_at_brace=False)
+    return names
+
+
+def placeholder_mismatches(messages: dict[str, dict[str, object]]) -> list[str]:
+    """Keys whose ar and en messages use different argument names."""
+    out = []
+    for key in sorted(set(messages["ar"]) & set(messages["en"])):
+        ar, en = messages["ar"][key], messages["en"][key]
+        if not (isinstance(ar, str) and isinstance(en, str)):
+            continue
+        ar_args, en_args = icu_arguments(ar), icu_arguments(en)
+        if ar_args != en_args:
+            only_ar = ", ".join(sorted(ar_args - en_args)) or "-"
+            only_en = ", ".join(sorted(en_args - ar_args)) or "-"
+            out.append(f"{key}: only in ar: {only_ar} | only in en: {only_en}")
+    return out
+
+
 def report(title: str, keys: list[str], limit: int = 25) -> None:
     # Everything in a failure goes to stderr, so the header, the detail and the
     # closing note stay in order when a CI log merges the two streams.
@@ -128,7 +212,9 @@ def main(argv: list[str]) -> int:
         if isinstance(value, str) and not value.strip()
     ]
 
-    if not (missing_in_ar or missing_in_en or blank):
+    mismatched = placeholder_mismatches(messages)
+
+    if not (missing_in_ar or missing_in_en or blank or mismatched):
         print(
             f"check_locale_parity: ok -- {len(ar_keys)} keys match "
             f"across {', '.join(f'{l}.json' for l in LOCALES)}"
@@ -142,6 +228,8 @@ def main(argv: list[str]) -> int:
         report("Present in ar.json, missing from en.json", missing_in_en)
     if blank:
         report("Present but empty", blank)
+    if mismatched:
+        report("Different placeholders in ar and en", mismatched)
 
     print(
         "\nNon-negotiable 1: locale keys ship in the same commit as the string\n"

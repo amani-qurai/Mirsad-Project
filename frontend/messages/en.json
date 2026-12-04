@@ -1,4 +1,19 @@
 {
+  "app": {
+    "name": "Mirsad",
+    "description": "Branch sales as they arrived, with what we could not verify."
+  },
+  "home": {
+    "title": "Branch reports"
+  },
+  "locale": {
+    "switch": "العربية"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "We could not find the page you are looking for.",
+    "home": "Back to the home page"
+  },
   "errors": {
     "FILE_FORMAT_UNSUPPORTED": "{file} is not a spreadsheet, a CSV file or a Word table, so it could not be read.",
     "FILE_ENCODING_UNDETECTED": "We could not tell which text encoding {file} uses. It was not read, rather than risk reading it wrongly.",

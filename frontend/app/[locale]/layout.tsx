@@ -1,0 +1,47 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { hasLocale, NextIntlClientProvider } from "next-intl";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { notFound } from "next/navigation";
+import { LocaleSwitch } from "../../src/components/LocaleSwitch";
+import { Link } from "../../src/i18n/navigation";
+import { routing } from "../../src/i18n/routing";
+import { HTML_LANG, dirFor, localeOf } from "../../src/locale";
+import "../globals.css";
+
+type Props = { children: ReactNode; params: Promise<{ locale: string }> };
+
+export function generateStaticParams() {
+  return routing.locales.map((locale) => ({ locale }));
+}
+
+export async function generateMetadata({ params }: Omit<Props, "children">): Promise<Metadata> {
+  const { locale } = await params;
+  if (!hasLocale(routing.locales, locale)) return {};
+  const t = await getTranslations({ locale, namespace: "app" });
+  return { title: t("name"), description: t("description") };
+}
+
+// lang and dir are set here, on the document root, and nowhere else (NN-3).
+export default async function LocaleLayout({ children, params }: Props) {
+  const { locale } = await params;
+  if (!hasLocale(routing.locales, locale)) notFound();
+  setRequestLocale(locale);
+  const app = localeOf(locale);
+  const t = await getTranslations("app");
+  return (
+    <html lang={HTML_LANG[app]} dir={dirFor(app)}>
+      <body>
+        <NextIntlClientProvider>
+          <header className="topbar">
+            <Link href="/" className="brand">
+              {t("name")}
+            </Link>
+            <LocaleSwitch />
+          </header>
+          {children}
+        </NextIntlClientProvider>
+      </body>
+    </html>
+  );
+}
