@@ -199,6 +199,9 @@ class RowResult(Base):
         CheckConstraint("NOT is_return OR amount IS NULL OR amount <= 0", name="return_not_positive"),
         Index("ix_row_results_branch_id_sale_date", "branch_id", "sale_date"),  # totals by branch and period
         Index("ix_row_results_upload_id", "upload_id"),
+        # One sale counts once in its branch, however many files repeat it (M-010, D-029).
+        Index("uq_row_results_one_counted_sale", "branch_id", "content_hash", unique=True,
+              postgresql_where=text("in_total AND txn_id IS NOT NULL")),
     )
 
     raw_row_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -213,6 +216,8 @@ class RowResult(Base):
     quantity: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
     is_return: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"))
+    # The raw row's fingerprint, every cell as it arrived; filled by the database (migration 6).
+    content_hash: Mapped[str] = mapped_column(Text)
     txn_id: Mapped[str | None] = mapped_column(Text)  # as the till wrote it
     # The name and code as the till wrote them: what a product answer is matched against,
     # and what reversing one re-asks about (M-014, D-027).

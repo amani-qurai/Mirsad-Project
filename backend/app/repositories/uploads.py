@@ -10,7 +10,7 @@ from decimal import Decimal
 from pathlib import PurePath
 from typing import Any
 
-from sqlalchemy import Connection, case, func, insert, or_, select, update
+from sqlalchemy import Connection, and_, case, func, insert, or_, select, update
 
 from app.models import Branch, Finding, RawRow, Resolution, RowResult, Upload
 
@@ -145,6 +145,32 @@ def store_findings(conn: Connection, findings: list[dict[str, Any]]) -> None:
     if findings:
         # Round-trip through JSON text, so Decimals and dates are stored as strings.
         conn.execute(insert(Finding), [{**f, "context": json.loads(_json(f["context"]))} for f in findings])
+
+
+def repeated_sales(conn: Connection, branch: int, upload: int) -> list[Any]:
+    """Rows of this upload whose every cell repeats a counted-or-held row of another upload
+    of the same branch, both with a transaction id (M-010, D-029). Each pair once: this
+    upload's raw row, and the other row with its file and line."""
+    mine = (select(RawRow.id, RawRow.line, func.mirsad_row_hash(RawRow.cells).label("hash"))
+            .where(RawRow.upload_id == upload).subquery())
+    other_raw = RawRow.__table__.alias("other_raw")
+    return conn.execute(
+        select(mine.c.id.label("raw_row_id"), mine.c.line,
+               RowResult.raw_row_id.label("other_row"), RowResult.upload_id.label("other_upload"),
+               RowResult.txn_id.label("other_txn"), Upload.file_name.label("other_file"),
+               other_raw.c.line.label("other_line"))
+        .join(RowResult, and_(RowResult.content_hash == mine.c.hash, RowResult.branch_id == branch,
+                              RowResult.upload_id != upload))
+        .join(Upload, Upload.id == RowResult.upload_id)
+        .join(other_raw, other_raw.c.id == RowResult.raw_row_id)
+        .where(RowResult.txn_id.is_not(None), RowResult.severity.is_distinct_from("rejected"))
+        .order_by(mine.c.line, RowResult.upload_id)
+    ).all()
+
+
+def count_nowhere(conn: Connection, raw_row_id: int) -> None:
+    conn.execute(update(RowResult).where(RowResult.raw_row_id == raw_row_id)
+                 .values(in_total=False, in_product=False, in_quantity=False))
 
 
 # ── What the API shows about an upload ───────────────────────────────────────────────

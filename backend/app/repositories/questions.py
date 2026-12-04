@@ -173,6 +173,15 @@ def file_held(conn: Connection, upload_id: int) -> bool:
     ).first() is not None
 
 
+def rejected_by_a_finding(conn: Connection, upload_id: int) -> set[int]:
+    """Rows a finding stored beside the reading rejects (a sale repeated from another file,
+    M-010): reading the file again does not see it, and must not count them."""
+    return set(conn.execute(
+        select(Finding.raw_row_id).where(Finding.upload_id == upload_id, Finding.raw_row_id.is_not(None),
+                                         Finding.severity == Severity.REJECTED.value, _open())
+    ).scalars())
+
+
 def set_figures(conn: Connection, raw_row_id: int, **values: Any) -> None:
     conn.execute(update(RowResult).where(RowResult.raw_row_id == raw_row_id).values(**values))
 

@@ -212,9 +212,10 @@ def _replay(conn: Any, upload_id: int) -> None:
 
     held = repo.file_held(conn, upload_id)
     rows = repo.rows_of(conn, upload_id)
+    rejected = repo.rejected_by_a_finding(conn, upload_id)
     for result in report.rows:
         row = rows[result.line]
-        counts = not held and result.kept
+        counts = not held and result.kept and row.id not in rejected
         has_product = row.product_id is not None
         repo.set_figures(
             conn, row.id, amount=result.amount,
