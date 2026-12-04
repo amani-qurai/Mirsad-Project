@@ -15,11 +15,13 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 from app import db
 from app.api.main import app
 from app.config import UPLOAD_MAX_BYTES
 from app.pipeline import ingest
+from app.repositories import uploads as repo
 from tests.db.conftest import BACKEND
 
 HEADER = "TXN_ID,TRX_DATE,ITEM_NO,ITEM_NAME,QTY,NET_AMOUNT,NOTES"
@@ -128,6 +130,40 @@ def test_a_second_copy_is_kept_and_counted_once(client: TestClient) -> None:
     assert query("SELECT count(*) FROM uploads")[0][0] == 2  # both kept
     totals = query("SELECT sum(amount) FROM row_results WHERE in_total")[0][0]
     assert totals == Decimal("47.50")  # counted once
+
+
+@pytest.mark.parametrize("read_first", ["copy", "original"])
+def test_two_copies_sent_together_are_counted_once_whichever_is_read_first(client: TestClient, read_first: str) -> None:
+    # Imam's review of #15: two copies arrive before either is read, and the lock lets the
+    # later one in first. The lowest id is the original either way.
+    with db.engine().begin() as conn:
+        nablus = repo.branch_id(conn, "nablus")
+        first = repo.store_upload(conn, nablus, "jenin-like-FINAL.csv", WEEK)
+        second = repo.store_upload(conn, nablus, "jenin-like.csv", WEEK)
+    order = [second, first] if read_first == "copy" else [first, second]
+    for upload_id in order:
+        assert ingest.process_upload(db.engine(), upload_id) is True
+
+    original, copy = (client.get(f"/uploads/{i}").json() for i in (first, second))
+    assert original["duplicate_of"] is None and original["rows"]["rows_in_totals"] == 3
+    assert copy["duplicate_of"] == first and copy["rows"]["rows_in"] == 0
+    assert copy["file_findings"][0]["code"] == "FILE_EXACT_DUPLICATE"
+    assert query("SELECT sum(amount) FROM row_results WHERE in_total")[0][0] == Decimal("47.50")
+
+
+def test_the_schema_refuses_two_counted_copies(client: TestClient) -> None:
+    first = upload(client, "nablus-2026-11-14.csv", WEEK)
+    copy = upload(client, "nablus-2026-11-14-FINAL.csv", WEEK)
+    other = upload(client, "nablus-2026-11-21.csv", csv("9,2026-11-21,0100,شاي أخضر,1,12.00,"))
+    for sql in (
+        "UPDATE uploads SET duplicate_of_upload_id = NULL WHERE id = :copy",  # a second original
+        "UPDATE uploads SET duplicate_of_upload_id = :other WHERE id = :copy",  # a copy of other bytes
+    ):
+        with pytest.raises(DBAPIError), db.engine().begin() as conn:
+            conn.execute(text(sql), {"copy": copy["id"], "other": other["id"]})
+    with pytest.raises(DBAPIError), db.engine().begin() as conn:  # the original cannot be the copy
+        conn.execute(text("UPDATE uploads SET duplicate_of_upload_id = :copy WHERE id = :first"),
+                     {"copy": copy["id"], "first": first["id"]})
 
 
 def test_pre_vat_file_is_held_until_a_person_decides(client: TestClient) -> None:

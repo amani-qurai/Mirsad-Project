@@ -359,6 +359,8 @@ PRs #2–#11 (planning docs, M-008, M-009, M-005, M-006, M-004, M-013, M-011, M-
 
 **One upload at a time** (a PostgreSQL advisory lock). The product catalogue is shared by every branch; two files read at once could each create the same new product.
 
+**Two copies sent together are counted once, whichever is read first** (found by Imam's review, on the real Jenin week-03 pair). The lock gives one upload at a time, not first come first served, so "a copy is the later one to be read" let both copies be the original. Now the **lowest id is the original**, read or not yet; every other upload of the same branch's same bytes is its copy. The schema holds it too, as it holds NN-7: a copy must point at an earlier upload of the same branch and the same bytes (a composite foreign key and a check), and a partial unique index allows one counted original per branch and file. Tested by reading the copy first.
+
 **What carries between uploads comes from the database, never from memory:** the same bytes for the same branch → `FILE_EXACT_DUPLICATE`, kept and counted once (D-008); the branch's last date order → `FILE_DATE_FORMAT_CHANGED` (D-016); the product catalogue (D-018); the branch's VAT decision (D-021).
 
 **The catalogue is kept in tables** (`product_spellings`, `product_keys`, `product_codes`, `code_owners`, `pending_matches`), loaded before a file is read and written back after. Product ids are the catalogue's own (1…n); the load refuses a gap, because the catalogue numbers new products `len + 1`.

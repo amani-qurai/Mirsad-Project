@@ -6,6 +6,9 @@
   is read, and a file in a format we do not read is still kept (NN-7), with its finding.
 - uploads.date_order: how the file wrote dates, so the next file of the same branch can
   be compared with it (FILE_DATE_FORMAT_CHANGED, D-016).
+- A copy of a file is a copy of the same branch's same bytes, at an earlier upload, and
+  each branch's bytes have one read original (D-008). The lowest id is the original,
+  whatever order the files are read in; the schema refuses two originals.
 - The catalogue (app.domain.matching.Catalogue) is pure and in memory while a file is read;
   these tables keep it between files, so «شاي» this week is the same product as last week
   (D-018, D-026).
@@ -76,6 +79,22 @@ def upgrade() -> None:
     )
     op.create_check_constraint(
         "date_order", "uploads", "date_order IS NULL OR date_order IN ('DMY', 'MDY', 'YMD', 'TEXT')"
+    )
+
+    # D-008 in the schema: two uploads of the same bytes, read in either order, can never
+    # both be counted (Imam's review of #15).
+    op.create_unique_constraint(op.f("uq_uploads_id_branch_id_sha256"), "uploads", ["id", "branch_id", "sha256"])
+    op.drop_constraint(op.f("fk_uploads_duplicate_of_upload_id_uploads"), "uploads", type_="foreignkey")
+    op.create_foreign_key(
+        op.f("fk_uploads_duplicate_of_upload_id_uploads"), "uploads", "uploads",
+        ["duplicate_of_upload_id", "branch_id", "sha256"], ["id", "branch_id", "sha256"], ondelete="RESTRICT",
+    )
+    op.create_check_constraint(
+        "duplicate_of_earlier", "uploads", "duplicate_of_upload_id IS NULL OR duplicate_of_upload_id < id"
+    )
+    op.create_index(
+        op.f("uq_uploads_one_read_original"), "uploads", ["branch_id", "sha256"], unique=True,
+        postgresql_where=sa.text("status = 'read' AND duplicate_of_upload_id IS NULL"),
     )
 
 
