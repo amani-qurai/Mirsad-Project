@@ -64,6 +64,7 @@ class ErrorCode(StrEnum):
     TXN_ID_MISSING = "TXN_ID_MISSING"
     TXN_ID_REUSED = "TXN_ID_REUSED"
     TXN_DUPLICATE_WITHIN_FILE = "TXN_DUPLICATE_WITHIN_FILE"
+    TXN_DUPLICATE_IN_BRANCH = "TXN_DUPLICATE_IN_BRANCH"
     # ── Dates ───────────────────────────────────────────────────────────────
     ROW_DATE_UNPARSEABLE = "ROW_DATE_UNPARSEABLE"
     ROW_DATE_OUT_OF_RANGE = "ROW_DATE_OUT_OF_RANGE"
@@ -125,6 +126,9 @@ SEVERITY: dict[ErrorCode, Severity] = {
     ErrorCode.TXN_ID_REUSED: Severity.WARNING,
     # Same id and every cell identical: the same line exported twice.
     ErrorCode.TXN_DUPLICATE_WITHIN_FILE: Severity.REJECTED,
+    # The same sale, every cell the same, in an earlier file of the branch: counted there,
+    # kept here with the line it repeats (M-010, D-029).
+    ErrorCode.TXN_DUPLICATE_IN_BRANCH: Severity.REJECTED,
     ErrorCode.ROW_DATE_UNPARSEABLE: Severity.REJECTED,
     # Parses, but not inside the week the file covers: a person decides.
     ErrorCode.ROW_DATE_OUT_OF_RANGE: Severity.HELD,

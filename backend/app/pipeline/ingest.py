@@ -96,6 +96,7 @@ def _read(conn: Any, upload: repo.Claimed) -> None:
         written = {f: _value(row, mapping, f) for f in (Field.TXN_ID, Field.PRODUCT_NAME, Field.PRODUCT_CODE)}
         results.append(_result(upload, raw_id, result, report, written))
         findings += [_finding(upload.id, raw_id, f.code, f.context) for f in result.findings]
+    findings += _repeated_sales(conn, upload, results)
     repo.store_results(conn, results)
     # VAT added because of a person's answer points at that answer, so taking the answer
     # back finds this file too (M-016).
@@ -112,6 +113,31 @@ def _read(conn: Any, upload: repo.Claimed) -> None:
         header=table.header, header_line=table.header_line, period_start=period[0], period_end=period[1],
         date_order=report.date_order.value if report.date_order else None,
     )
+
+
+def _repeated_sales(conn: Any, upload: repo.Claimed, results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The same sale in another file of the branch, every cell the same, with a transaction
+    id: counted once (M-010, D-029). The lower upload id is the original, whichever file
+    is read first (the rule D-008 follows for whole files). Kept here, with the line it
+    repeats (NN-7). Returns findings for this upload's rows; a row of an earlier-read
+    file that turns out to be the copy is marked at once, before this file's rows count."""
+    by_raw = {r["raw_row_id"]: r for r in results}
+    out: list[dict[str, Any]] = []
+    for pair in repo.repeated_sales(conn, upload.branch_id, upload.id):
+        mine = by_raw[pair.raw_row_id]
+        if mine["txn_id"] is None or mine["severity"] == Severity.REJECTED.value:
+            continue  # without an id, two identical lines may be two sales; rejected counts nowhere
+        if pair.other_upload < upload.id:
+            mine.update(severity=Severity.REJECTED.value, in_total=False, in_product=False, in_quantity=False)
+            out.append(_finding(upload.id, pair.raw_row_id, ErrorCode.TXN_DUPLICATE_IN_BRANCH, {
+                "txn_id": mine["txn_id"], "same_as_file": pair.other_file, "same_as_line": pair.other_line}))
+        else:
+            # The other file was read first but arrived later: its row is the copy.
+            questions.add_finding(conn, pair.other_upload, pair.other_row, ErrorCode.TXN_DUPLICATE_IN_BRANCH, {
+                "txn_id": pair.other_txn, "same_as_file": upload.file_name, "same_as_line": pair.line})
+            repo.count_nowhere(conn, pair.other_row)
+            questions.refresh_severity(conn, {pair.other_row})
+    return out
 
 
 def _result(upload: repo.Claimed, raw_id: int, result: Any, report: FileReport,

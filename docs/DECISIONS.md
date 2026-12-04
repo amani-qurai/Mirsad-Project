@@ -450,3 +450,29 @@ PRs #2–#11 (planning docs, M-008, M-009, M-005, M-006, M-004, M-013, M-011, M-
 **New codes, both locales:** `VAT_QUESTION_NOT_OPEN`, `DATE_FORMAT_QUESTION_NOT_OPEN` (409), `BRANCH_NOT_FOUND` (404).
 
 **Revisit if:** a real file arrives with a row-level held question (an ambiguous amount or date). Then those answers come next, with the same replay.
+
+---
+
+## D-029 — The same sale in two files of one branch is counted once, and the schema holds it
+
+**Decided:** 4 Dec 2026 · **By:** Amani, implemented with Claude Code · **Task:** M-010
+
+**What is a repeat.** A row of one file whose **every cell** is the same as a row in another file of the same branch, both with a transaction id. That is the same sale sent twice, for example a week re-sent after a correction. It follows D-013 within a file: the row is identified by its content, not its id. So:
+- Salfit's id 1 next week, with another sale in it, is another sale.
+- The same line in two branches is two sales.
+
+**What happens.** The copy gets `TXN_DUPLICATE_IN_BRANCH`, **rejected**, with the file and line it repeats. It is kept and viewable (NN-7), and counted nowhere. Nothing needs a person: the two lines are identical, so either one gives the same figure.
+
+**The lower upload id is the original, whichever file is read first.** This is the rule D-026 now follows for whole files (Imam's review of #15). When a file that arrived earlier is read later, the row already counted in the later file becomes the copy, at that moment.
+
+**Without a transaction id, nothing is taken out.** Two teas at the same price on the same day, from a till that writes no id, are two identical lines and may be two sales. Nothing in the line tells them apart, and taking one out would under-report the branch with no visible symptom. 964 real rows have no id.
+
+**In the schema, not only in Python.** Following Imam's argument on #15:
+- the database fingerprints every raw row itself (`row_results.content_hash`, filled by a trigger from the immutable raw row);
+- a partial unique index allows one counted row per branch and fingerprint, among rows with an id.
+
+So a sale cannot be counted twice by any path: an upload, a file read again after an answer (M-016, which now also keeps such a copy out), or an UPDATE by hand.
+
+**Result on the 67 real files:** no repeats across files. The only repeated content was Jenin's whole-file copy, which D-008 handles. Totals are unchanged at every step of the D-028 check. The rule guards a failure that has not happened yet, which is the one Rania described: right for a month, then one Sunday wrong and looking right.
+
+**New code, both locales:** `TXN_DUPLICATE_IN_BRANCH`.
