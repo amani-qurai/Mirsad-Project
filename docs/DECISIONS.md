@@ -315,6 +315,29 @@ PRs #2–#11 (planning docs, M-008, M-009, M-005, M-006, M-004, M-013, M-011, M-
 
 ---
 
+## D-024 — Arabic in the interface uses Western digits, everywhere; the URL stays /ar
+
+**Decided:** 3 Dec 2026 · **By:** Amani, implemented with Claude Code · **Task:** M-002
+
+**The finding.** `ar-PS` renders Arabic-Indic digits: `Intl.NumberFormat("ar-PS")` gives «١٬٢٣٤٫٥», and an Arabic plural like «{count, plural, … other {# جدول}}» renders «١٢ جدول». The client's files and reports use Western digits (the conventions skill, i18n-rtl.md), and a figure is the first thing she reads. Our own helpers could pass `numberingSystem: "latn"`, but numbers inside translated sentences are formatted by next-intl with its locale, not by our helpers, so the helpers alone would leave every ICU message with Arabic-Indic digits.
+
+**Decided:**
+
+- **Each locale formats with a tag that pins Western digits:** `ar-PS-u-nu-latn` and `en-PS-u-nu-latn` (`src/locale.ts`, `INTL_TAG`). That tag is next-intl's locale, so the digits are the same in our helpers and inside every sentence. `-u-nu-latn` is part of the BCP 47 standard, not a workaround.
+- **The URL stays `/ar` and `/en`** through next-intl's custom prefixes. `<html lang>` is `ar-PS` / `en-PS`, without the digit setting.
+- **Market settings live in one place**, `MARKET` in `src/locale.ts`: currency ILS, timezone Asia/Hebron. The shared helpers in `src/format.ts` (`formatCurrency`, `formatNumber`, `formatPercent`, `formatDate`) are the only place numbers, money and dates become text (NN-4). They accept decimal strings, so an amount from the API is formatted exactly, never through floating point.
+- **The system opens in Arabic for everyone** (`/` → `/ar`), with browser-language detection off. Rania's laptop may be set to English; English is one click away.
+- **The parity gate now also compares placeholders.** `scripts/check_locale_parity.py` fails when a key's Arabic and English sentences use different arguments: an Arabic sentence that dropped `{total}` has the key all the same, and renders without its number.
+- **Arabic plurals must cover one, two, few, many and other.** `src/messages.test.ts` checks every plural in `ar.json` (zero falls back to other), and renders every message in both locales, failing on any Arabic-Indic digit.
+- **Physical CSS is a failing test**, not a review habit: `src/styles.test.ts` scans `app/` and `src/` for `margin-left`, `text-align: right`, `ml-*` and the rest (NN-2).
+- **The language switch keeps its visible word as its name.** It reads «English» on the Arabic page and «العربية» on the English one, with `lang` set so a screen reader pronounces it correctly, and no `aria-label` or `title` replacing the word (WCAG 2.5.3: someone who says "click English" to voice control finds it).
+
+**Closes the gap D-023 left:** the 404 page is translated, in both languages, with a real 404 status.
+
+**Dependencies:** `next-intl` 4.15.1 and `intl-messageformat` 12.2.1 (tests only), pinned exactly. 4.15.1 was chosen over the newest release (4.16.3, published the same day as this task) because it had three weeks of use.
+
+**Revisit if:** the client says she reads Arabic-Indic digits in her reports after all (one edit: drop `-u-nu-latn` from `INTL_TAG`), or a region other than Palestine is added (a new entry in `INTL_TAG`, `HTML_LANG` and `MARKET`).
+
 ## D-025 — The database keeps lineage, scope and NN-7 itself
 
 **Decided:** 3 Dec 2026 · **By:** Amani, implemented with Claude Code · **Task:** M-003
@@ -543,3 +566,22 @@ Within one step, the file with the most money missing from the totals comes firs
 **On the real files (week of 1 November):** Qalqilya first (held, ILS 116,731.15 waiting on VAT). Then nine files with rejected rows (29 rows, ILS 8,300.96 between them). Then Rafidia, which has only product questions. No branch missing. 135 rows need a look, apart from 3,257 rows whose dates were inferred.
 
 **New code, both locales:** `WEEK_NOT_FOUND` (404).
+
+## D-032 — Rania's screens reach the API through the web server, and ship one task per PR
+
+**Decided:** 4 Dec 2026 · **By:** the team, building the block-one screens
+
+**The browser never calls the API directly.** It calls `/api/…` on the web server, which passes the request to the API (`API_URL`, read at run time) with only the cookie, the body and its type, and passes back the status, body and `Set-Cookie`. Pages drawn on the server call the API the same way, with the browser's cookie.
+
+**Why:** one origin. The session cookie (D-030) stays first-party, HttpOnly and `SameSite=Lax` with no CORS rules to get wrong, and the API's port is never exposed. If the API cannot be reached, the browser gets `INTERNAL_ERROR` — a code, worded by the interface, never a proxy's English page (NN-6).
+
+**Each screen ships under the task that owns it**, as its own stacked PR on the M-017 API branch, with M-002's i18n foundation merged in (#13 is not yet merged into the chain):
+
+| Screen | Task |
+|---|---|
+| Sign in, sign out, who is signed in | M-007 |
+| Upload a week's files | M-008 |
+| The weekly data quality report | M-017 |
+| The questions to answer | M-015 |
+
+**Local note:** the cookie is `Secure`. Chrome and Firefox accept it on `http://localhost`; Safari does not, so a local Safari run needs `MIRSAD_INSECURE_COOKIES=1` on the API. Production is HTTPS (ADR-0002), where nothing changes.
