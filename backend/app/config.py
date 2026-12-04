@@ -12,3 +12,6 @@ from decimal import Decimal
 VAT_RATE = Decimal("0.16")
 
 MONEY_PLACES = Decimal("0.01")
+
+# A weekly branch file is well under 1 MB; anything this large is not one (UPLOAD_TOO_LARGE).
+UPLOAD_MAX_BYTES = 20 * 1024 * 1024

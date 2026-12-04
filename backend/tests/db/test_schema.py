@@ -13,10 +13,10 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
@@ -35,8 +35,9 @@ def _insert(conn: Connection, table: str, **values: object) -> int:
     ).scalar_one()
 
 
-def _branch(conn: Connection, code: str = "nablus", **extra: object) -> int:
-    return _insert(conn, "branches", code=code, name="نابلس", **extra)
+def _branch(conn: Connection, code: str = "test-a", **extra: object) -> int:
+    # Test-only codes: migration 3 already holds the eleven real ones.
+    return _insert(conn, "branches", code=code, name="فرع تجريبي", **extra)
 
 
 def _upload(conn: Connection, branch_id: int, content: bytes = FILE) -> int:
@@ -91,9 +92,16 @@ def test_models_match_the_migration(conn: Connection) -> None:
     assert compare_metadata(context, Base.metadata) == []
 
 
-def test_there_is_no_downgrade(database_url: str) -> None:
-    with pytest.raises(NotImplementedError, match="NN-7"):
-        command.downgrade(Config(str(BACKEND / "alembic.ini")), "base")
+def test_no_migration_can_be_undone(database_url: str) -> None:
+    # Each one would drop data a person relies on: uploads and raw rows (NN-7), the
+    # catalogue's answers (AC-4), the branches uploads are stored under.
+    config = Config(str(BACKEND / "alembic.ini"))
+    script = ScriptDirectory.from_config(config)
+    revisions = list(script.walk_revisions())
+    assert len(revisions) >= 3
+    for revision in revisions:
+        with pytest.raises(NotImplementedError, match="has no downgrade"):
+            revision.module.downgrade()
 
 
 # ── Lineage (F8, AC-5) ────────────────────────────────────────────────────────────
@@ -115,7 +123,7 @@ def test_a_figure_traces_back_to_its_raw_row_and_file(conn: Connection, chain: d
     ).one()
     assert row.amount == Decimal("12.50")
     assert (row.line, row.cells) == (2, ["2026-11-14", "شاي", "12.50"])
-    assert (row.file_name, row.name, row.code) == ("nablus-week-46.csv", "نابلس", "ROW_MISSING_QUANTITY")
+    assert (row.file_name, row.name, row.code) == ("nablus-week-46.csv", "فرع تجريبي", "ROW_MISSING_QUANTITY")
 
 
 def test_the_original_file_is_kept_byte_for_byte(conn: Connection, chain: dict[str, int]) -> None:
@@ -124,7 +132,7 @@ def test_the_original_file_is_kept_byte_for_byte(conn: Connection, chain: dict[s
 
 
 def test_a_row_cannot_be_attributed_to_another_branch(conn: Connection, chain: dict[str, int]) -> None:
-    other = _branch(conn, code="jenin")
+    other = _branch(conn, code="test-b")
     raw = _raw_row(conn, chain["upload"], line=3)
     error = _refused(
         conn, "INSERT INTO row_results (raw_row_id, upload_id, branch_id) VALUES (:raw, :upload, :branch)",
@@ -266,21 +274,21 @@ def test_scope_combinations_the_pipeline_produces(conn: Connection, chain: dict[
     ],
 )
 def test_branch_settings_are_checked(conn: Connection, extra: dict, constraint: str) -> None:
-    columns = {"code": "qalqilya", "name": "قلقيلية", **extra}
+    columns = {"code": "test-e", "name": "فرع تجريبي", **extra}
     assert constraint in _refused(
         conn, f"INSERT INTO branches ({', '.join(columns)}) VALUES ({', '.join(':' + k for k in columns)})", **columns
     )
 
 
 def test_a_vat_decision_is_stored_with_its_rate(conn: Connection) -> None:
-    branch = _branch(conn, code="qalqilya", vat_basis="excluded_add_vat", vat_rate=Decimal("0.16"),
+    branch = _branch(conn, code="test-c", vat_basis="excluded_add_vat", vat_rate=Decimal("0.16"),
                      return_convention="negative", opened_at="2019-04-01")
     row = conn.execute(text("SELECT vat_basis, vat_rate FROM branches WHERE id = :id"), {"id": branch}).one()
     assert (row.vat_basis, row.vat_rate) == ("excluded_add_vat", Decimal("0.1600"))
 
 
 def test_a_new_branch_includes_vat_until_told_otherwise(conn: Connection) -> None:
-    branch = _branch(conn, code="salfit")
+    branch = _branch(conn, code="test-d")
     assert conn.execute(text("SELECT vat_basis FROM branches WHERE id = :id"), {"id": branch}).scalar_one() == "included"
 
 

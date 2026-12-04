@@ -30,6 +30,10 @@
     "FILE_AMOUNTS_EX_VAT": "{file} records amounts before VAT. Its rows are held until you decide, once for {branch}, whether to add VAT at {suggested_rate}.",
     "FILE_VAT_ADDED": "{file} records amounts before VAT. As decided for {branch}, VAT at {rate} was added to every amount.",
     "FILE_DISCOUNT_DEDUCTED": "{file} records amounts before discount. The discount column was deducted on {rows} rows, worth {total} in all.",
-    "ROW_DISCOUNT_UNPARSEABLE": "Line {line} has a discount we cannot read: {value}. The row is held from totals until it is checked."
+    "ROW_DISCOUNT_UNPARSEABLE": "Line {line} has a discount we cannot read: {value}. The row is held from totals until it is checked.",
+    "UPLOAD_BRANCH_UNKNOWN": "We could not tell which branch {file} belongs to. Choose the branch, or name the file after the branch and the first day of its week, like nablus-2026-11-14.csv.",
+    "UPLOAD_BRANCH_MISMATCH": "The file name {file} says it belongs to {from_name}, and you chose {chosen}. It was not stored until they agree.",
+    "UPLOAD_TOO_LARGE": "{file} is larger than {max_mb} MB, so it was not stored. Weekly branch files are far smaller; check it is the right file.",
+    "UPLOAD_NOT_FOUND": "There is no uploaded file number {id}."
   }
 }

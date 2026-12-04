@@ -62,6 +62,8 @@ SEVERITIES = ("warning", "held", "rejected")  # app.errors.Severity
 RETURN_CONVENTIONS = ("negative", "rtn_note")  # D-020
 VAT_BASES = ("included", "excluded_held", "excluded_add_vat")  # D-021
 FORMATS = ("xlsx", "csv", "docx")  # app.pipeline.readers.table.Format
+UPLOAD_STATUSES = ("received", "processing", "read", "failed")  # D-026
+DATE_ORDERS = ("DMY", "MDY", "YMD", "TEXT")  # app.domain.dates.Order
 
 
 def _one_of(column: str, values: tuple[str, ...]) -> str:
@@ -110,12 +112,24 @@ class Upload(Base):
         UniqueConstraint("id", "branch_id", name="uq_uploads_id_branch_id"),
         CheckConstraint("size_bytes >= 0 AND octet_length(content) = size_bytes", name="size_matches_content"),
         CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="sha256_hex"),
-        CheckConstraint(_one_of("detected_format", FORMATS), name="detected_format"),
+        CheckConstraint(f"detected_format IS NULL OR {_one_of('detected_format', FORMATS)}", name="detected_format"),
         CheckConstraint("header IS NULL OR jsonb_typeof(header) = 'array'", name="header_array"),
         CheckConstraint("header_line IS NULL OR header_line >= 1", name="header_line_positive"),
         CheckConstraint("period_end IS NULL OR period_start IS NULL OR period_end >= period_start", name="period_order"),
         CheckConstraint("duplicate_of_upload_id IS NULL OR duplicate_of_upload_id <> id", name="not_own_duplicate"),
         Index("ix_uploads_branch_id_sha256", "branch_id", "sha256"),  # is this file already here?
+        # D-008, in the schema (Imam's review of #15): a copy points at the same branch's same
+        # bytes, at an earlier upload; and a branch's bytes are counted by one read original.
+        UniqueConstraint("id", "branch_id", "sha256", name="uq_uploads_id_branch_id_sha256"),
+        ForeignKeyConstraint(
+            ["duplicate_of_upload_id", "branch_id", "sha256"], ["uploads.id", "uploads.branch_id", "uploads.sha256"],
+            name="fk_uploads_duplicate_of_upload_id_uploads", ondelete="RESTRICT",
+        ),
+        CheckConstraint("duplicate_of_upload_id IS NULL OR duplicate_of_upload_id < id", name="duplicate_of_earlier"),
+        Index("uq_uploads_one_read_original", "branch_id", "sha256", unique=True,
+              postgresql_where=text("status = 'read' AND duplicate_of_upload_id IS NULL")),
+        CheckConstraint(_one_of("status", UPLOAD_STATUSES), name="status"),
+        CheckConstraint(f"date_order IS NULL OR {_one_of('date_order', DATE_ORDERS)}", name="date_order"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -125,7 +139,7 @@ class Upload(Base):
     sha256: Mapped[str] = mapped_column(Text)
     content: Mapped[bytes] = mapped_column(LargeBinary)
     declared_extension: Mapped[str] = mapped_column(Text)
-    detected_format: Mapped[str] = mapped_column(Text)
+    detected_format: Mapped[str | None] = mapped_column(Text)  # None: not read yet, or not a format we read
     encoding: Mapped[str | None] = mapped_column(Text)
     had_bom: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     delimiter: Mapped[str | None] = mapped_column(Text)
@@ -135,8 +149,13 @@ class Upload(Base):
     period_start: Mapped[dt.date | None] = mapped_column(Date)  # the week the file covers (D-015)
     period_end: Mapped[dt.date | None] = mapped_column(Date)
     # Byte-identical to an earlier upload: kept, counted once (D-008).
-    duplicate_of_upload_id: Mapped[int | None] = mapped_column(ForeignKey("uploads.id", ondelete="RESTRICT"))
+    duplicate_of_upload_id: Mapped[int | None] = mapped_column(BigInteger)
     received_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # received → processing → read (rows stored, whatever they say) | failed (the job itself
+    # broke; the file is kept and can be processed again). D-026.
+    status: Mapped[str] = mapped_column(Text, server_default=text("'received'"))
+    date_order: Mapped[str | None] = mapped_column(Text)  # how this file wrote dates (D-016)
+    processed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class RawRow(Base):
@@ -219,3 +238,53 @@ class Finding(Base):
     severity: Mapped[str] = mapped_column(Text)
     context: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# ── The product catalogue, kept between uploads (D-018, D-026) ──────────────────────
+# app.domain.matching.Catalogue is pure and lives in memory while a file is read; these
+# tables are where it waits between files. Product ids are the catalogue's own (1, 2, 3 …).
+
+
+class ProductSpelling(Base):
+    """A spelling known to belong to a product: exact match, rung 2 of the ladder."""
+
+    __tablename__ = "product_spellings"
+
+    spelling: Mapped[str] = mapped_column(Text, primary_key=True)  # exactly as written
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"), index=True)
+
+
+class ProductKey(Base):
+    """A comparison key (domain/arabic) known to belong to a product: rung 3."""
+
+    __tablename__ = "product_keys"
+
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"), index=True)
+
+
+class ProductCode(Base):
+    """A till code seen with a product. Evidence, never identity (M-012)."""
+
+    __tablename__ = "product_codes"
+
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"), primary_key=True)
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+
+
+class CodeOwner(Base):
+    """The product a code first arrived with: the candidate it suggests."""
+
+    __tablename__ = "code_owners"
+
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"), index=True)
+
+
+class PendingMatch(Base):
+    """A comparison key waiting for a person, and one of its candidate products."""
+
+    __tablename__ = "pending_matches"
+
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"), primary_key=True)
