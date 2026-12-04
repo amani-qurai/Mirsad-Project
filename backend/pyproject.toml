@@ -13,6 +13,9 @@ dependencies = [
     "alembic>=1.20",  # migrations: the schema changes only through a reviewed file
     "psycopg[binary]>=3.3",  # PostgreSQL 16 driver
     "python-multipart>=0.0.20",  # file uploads in FastAPI
+    # opentelemetry-api 1.46.0 (4 Dec 2026) changed get_logger(); FastAPI 0.165.1's own
+    # telemetry still calls it the old way, so every request fails. Lift once FastAPI follows.
+    "opentelemetry-api<1.46",
 ]
 
 [project.optional-dependencies]
