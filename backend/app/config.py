@@ -19,6 +19,11 @@ TIME_ZONE = "Asia/Hebron"
 # Sunday morning, Hebron's early Thursday) is M-030's, and will be data, not this.
 CLOSED_WEEKDAYS = (4,)
 
+# The standard day: 09:00 to 20:00, eleven hours, six days a week, 66 hours (CLIENT-REPLY-003).
+# What a branch's own hours are measured against, never what its figures are adjusted by
+# (PROJECT-PLAN §1.13: "Adjusting is not the remedy for a hidden handicap. Declaring is.").
+STANDARD_DAY_HOURS = Decimal("11")
+
 # Palestinian VAT. Used only to *suggest* the correction for a branch whose
 # amounts are pre-VAT; the correction itself is a person's decision (D-021).
 VAT_RATE = Decimal("0.16")

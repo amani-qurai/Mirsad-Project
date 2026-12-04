@@ -53,3 +53,46 @@ def test_no_rate_against_nothing() -> None:
     # Against zero there is no percentage to give; the difference alone is a fact.
     assert periods.change(Decimal("50.00"), Decimal("0.00")) == (Decimal("50.00"), None)
     assert periods.change(Decimal("50.00"), Decimal("-5.00")) == (Decimal("55.00"), None)
+
+
+# ── Trading hours (M-030, D-038) ─────────────────────────────────────────────────
+
+T = dt.time
+WEEK = (5, 6, 0, 1, 2, 3)  # Saturday to Thursday
+STANDARD = [periods.Opening(w, T(9), T(20)) for w in WEEK]
+HEBRON = [periods.Opening(w, T(9), T(15) if w == 3 else T(20)) for w in WEEK]
+SATURDAY = d(2026, 11, 14)
+
+
+def test_a_day_has_the_hours_of_its_weekday() -> None:
+    assert periods.hours_on(SATURDAY, STANDARD) == Decimal(11)
+    assert periods.hours_on(d(2026, 11, 19), HEBRON) == Decimal(6)  # Thursday, closes at three
+    assert periods.hours_on(d(2026, 11, 20), STANDARD) == 0  # Friday: no row, closed
+
+
+def test_a_week_of_hours() -> None:
+    days = periods.trading_days(SATURDAY, d(2026, 11, 20), CLOSED_WEEKDAYS, schedule=HEBRON)
+    assert periods.scheduled_hours(days, STANDARD, Decimal(11)) == Decimal(66)
+    assert periods.scheduled_hours(days, HEBRON, Decimal(11)) == Decimal(61)  # CLIENT-REPLY-003
+
+
+def test_half_hours_count() -> None:
+    assert periods.Opening(0, T(9, 30), T(20)).hours == Decimal("10.5")
+
+
+def test_a_change_of_hours_starts_on_its_day_and_the_past_keeps_the_old() -> None:
+    schedule = [periods.Opening(5, T(9), T(20), valid_to=d(2026, 11, 13)),
+                periods.Opening(5, T(10), T(19), valid_from=d(2026, 11, 14))]
+    assert periods.hours_on(d(2026, 11, 7), schedule) == Decimal(11)
+    assert periods.hours_on(SATURDAY, schedule) == Decimal(9)
+
+
+def test_a_weekday_a_branch_does_not_open_is_not_a_trading_day() -> None:
+    no_sundays = [o for o in STANDARD if o.weekday != 6]
+    days = periods.trading_days(SATURDAY, d(2026, 11, 20), CLOSED_WEEKDAYS, schedule=no_sundays)
+    assert d(2026, 11, 15) not in days and len(days) == 5
+
+
+def test_unknown_hours_are_never_a_shortfall() -> None:
+    days = periods.trading_days(SATURDAY, d(2026, 11, 20), CLOSED_WEEKDAYS)
+    assert len(days) == 6 and periods.scheduled_hours(days, None, Decimal(11)) == Decimal(66)

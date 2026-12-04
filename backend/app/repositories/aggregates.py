@@ -10,7 +10,8 @@ from sqlalchemy import Connection, Date, Numeric, and_, cast, func, or_, select
 
 from app.config import TIME_ZONE
 from app.errors import ErrorCode, Severity
-from app.models import Branch, Finding, RawRow, RowResult, Upload
+from app.domain.periods import Opening
+from app.models import Branch, Finding, RawRow, RowResult, TradingHours, Upload
 from app.repositories.uploads import current_finding, unverified_source
 
 
@@ -18,6 +19,17 @@ def branches(conn: Connection) -> list[Any]:
     return conn.execute(
         select(Branch.id, Branch.code, Branch.opened_at, Branch.closed_at).order_by(Branch.code)
     ).all()
+
+
+def schedules(conn: Connection) -> dict[int, list[Opening]]:
+    """Every branch's trading hours (M-030), as the domain reads them."""
+    found: dict[int, list[Opening]] = {}
+    h = TradingHours
+    rows = conn.execute(select(h.branch_id, h.weekday, h.opens, h.closes, h.valid_from, h.valid_to)
+                        .order_by(h.branch_id, h.weekday, h.id))
+    for r in rows:
+        found.setdefault(r.branch_id, []).append(Opening(r.weekday, r.opens, r.closes, r.valid_from, r.valid_to))
+    return found
 
 
 def _spans() -> Any:
