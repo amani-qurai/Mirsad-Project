@@ -476,3 +476,35 @@ So a sale cannot be counted twice by any path: an upload, a file read again afte
 **Result on the 67 real files:** no repeats across files. The only repeated content was Jenin's whole-file copy, which D-008 handles. Totals are unchanged at every step of the D-028 check. The rule guards a failure that has not happened yet, which is the one Rania described: right for a month, then one Sunday wrong and looking right.
 
 **New code, both locales:** `TXN_DUPLICATE_IN_BRANCH`.
+
+---
+
+## D-030 — Two accounts in block one: Rania decides, Suha reads; every answer carries the signed-in name
+
+**Decided:** 4 Dec 2026 · **By:** Amani, implemented with Claude Code · **Task:** M-007 (block-one cut, PROJECT-PLAN §7.1)
+
+**Roles.**
+- `resolver` (Rania) uploads files, answers questions and takes answers back. The client: "Rania, and only Rania" (ANSWERS.md §8).
+- `owner` (Suha) reads everything: branches, uploads, the queue and every answer. Trying to change something gets `AUTH_FORBIDDEN`, with her role.
+
+The read-only guest she asked for ("the read-only one for showing people", ANSWERS.md §13) is the block-two cut. The role check in the schema is the one place to add it.
+
+**Nothing is open without signing in** except `/health`. A request without a session gets `AUTH_REQUIRED` (401), a code like every other error (NN-6).
+
+**Who decided is no longer typed.** The `by` field is gone from every request. An answer, a reversal and an upload are recorded under the signed-in user's username. This closes what Imam noted on #16: "Rania, and only Rania" was self-declared until now. A user is never deleted and never renamed (triggers), so a name on an answer always leads to a person. Someone who leaves is disabled, and their sessions stop at once. Who sent a file (`uploads.uploaded_by`) is kept with the file, like its name and branch.
+
+**Passwords.**
+- Hashed with scrypt from Python's standard library, at OWASP's minimum (N=2^17, r=8, p=1). No new dependency carries the most sensitive code. The stored hash names its parameters, so they can be raised later.
+- A wrong username and a wrong password take the same work and get the same answer (`AUTH_INVALID`).
+- Never in the repository (NN-11). Accounts are made with `make user USERNAME=… ROLE=… NAME=…`, which asks for the password in the terminal (at least 12 characters).
+
+**Sessions.**
+- A random 256-bit token in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie. The database stores only its SHA-256, so a copy of the database signs nobody in.
+- A session lasts 14 days (`config.SESSION_DAYS`). Suha checks figures from her phone while travelling (ANSWERS.md §13), and a daily sign-in is how a password ends up on a sticky note.
+- Signing out ends the session in the database, not only in the browser.
+- Kept in PostgreSQL, which is already the only persistent state. The API stays stateless, so putting it online later does not mean rebuilding it (IMPACT.md).
+- `MIRSAD_INSECURE_COOKIES=1` turns `Secure` off, for a local plain-http setup only.
+
+**CSRF.** `SameSite=Lax` keeps the cookie off cross-site POSTs, and every change is a POST. A token-based defence, and limiting repeated sign-in attempts, go to the security review (M-026), before anything is hosted.
+
+**Tests** sign in as synthetic `rania` and `suha` accounts with a password made for the run. The suite now takes about 60 seconds instead of 28, because scrypt is slow on purpose. The hash is computed once per run, but each test's sign-in still verifies one.

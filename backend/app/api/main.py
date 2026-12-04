@@ -16,6 +16,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.api.auth import router as auth_router
 from app.api.queue import router as queue_router
 from app.api.uploads import read_in_background, router
 from app.db import engine
@@ -26,6 +27,9 @@ log = logging.getLogger(__name__)
 
 STATUS = {
     ErrorCode.UPLOAD_TOO_LARGE: 413,
+    ErrorCode.AUTH_REQUIRED: 401,
+    ErrorCode.AUTH_INVALID: 401,
+    ErrorCode.AUTH_FORBIDDEN: 403,
     ErrorCode.UPLOAD_NOT_FOUND: 404,
     ErrorCode.PRODUCT_NOT_FOUND: 404,
     ErrorCode.RESOLUTION_NOT_FOUND: 404,
@@ -56,6 +60,7 @@ def _resume(upload_id: int) -> None:
 
 
 app = FastAPI(title="Mirsad API", version="0.1.0", lifespan=lifespan)
+app.include_router(auth_router)
 app.include_router(router)
 app.include_router(queue_router)
 

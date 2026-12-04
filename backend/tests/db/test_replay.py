@@ -19,7 +19,7 @@ from tests.db.test_upload import QALQILYA, client, csv, fresh_schema, query, upl
 
 
 def post(client: TestClient, path: str, **body: object) -> dict:
-    response = client.post(path, json={"by": "rania", **body})
+    response = client.post(path, json=body)
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -65,7 +65,7 @@ def test_taking_vat_back_holds_every_file_it_touched(client: TestClient, pre_vat
     resolution = post(client, "/queue/vat/answer", branch="qalqilya")["resolution"]
     later = upload(client, "qalqilya-2026-11-28.csv", csv("3,2026-11-28,0100,ترمس,1,100.00,", header=QALQILYA))
 
-    response = client.post(f"/resolutions/{resolution}/reverse", json={"by": "suha"})
+    response = client.post(f"/resolutions/{resolution}/reverse", json={})
     assert response.status_code == 200, response.text
     for upload_id in (*pre_vat, later["id"]):
         total, counted, held, current = state(client, upload_id)
@@ -101,7 +101,7 @@ def test_a_changed_date_format_is_confirmed_once(client: TestClient, changed_dat
     [record] = client.get("/resolutions").json()
     assert (record["kind"], record["upload_id"], record["date_order"]) == ("date_format", changed_dates, "MDY")
 
-    client.post(f"/resolutions/{resolution}/reverse", json={"by": "rania"})
+    client.post(f"/resolutions/{resolution}/reverse", json={})
     assert state(client, changed_dates) == ("0", 0, 1, {"FILE_DATE_FORMAT_CHANGED": True})
 
 
@@ -125,14 +125,14 @@ def test_a_file_waiting_on_two_answers_counts_only_after_both(client: TestClient
 )
 def test_refused_answers_change_nothing(client: TestClient, pre_vat: tuple[int, int], path: str, body: dict,
                                         status: int, code: str) -> None:
-    response = client.post(path, json={"by": "rania", **body})
+    response = client.post(path, json=body)
     assert response.status_code == status and response.json()["error"]["code"] == code
     assert query("SELECT count(*) FROM resolutions")[0][0] == 0
     assert state(client, pre_vat[0])[:3] == ("0", 0, 1)
 
 
 def test_a_file_not_waiting_on_its_dates_is_not_asked(client: TestClient, pre_vat: tuple[int, int]) -> None:
-    response = client.post("/queue/date-format/answer", json={"by": "rania", "upload_id": pre_vat[0]})
+    response = client.post("/queue/date-format/answer", json={"upload_id": pre_vat[0]})
     assert response.status_code == 409
     assert response.json() == {"error": {"code": "DATE_FORMAT_QUESTION_NOT_OPEN",
                                          "context": {"file": "qalqilya-2026-11-14.csv"}}}

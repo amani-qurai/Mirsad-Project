@@ -96,6 +96,6 @@ def test_reading_a_file_again_keeps_a_copy_out(client: TestClient) -> None:
     upload(client, "qalqilya-2026-11-14.csv", csv("1,2026-11-14,0100,ترمس,1,100.00,", header=QALQILYA))
     upload(client, "qalqilya-2026-11-14-v2.csv",
            csv("1,2026-11-14,0100,ترمس,1,100.00,", "2,2026-11-15,0100,ترمس,1,50.00,", header=QALQILYA))
-    response = client.post("/queue/vat/answer", json={"branch": "qalqilya", "by": "rania"})
+    response = client.post("/queue/vat/answer", json={"branch": "qalqilya"})
     assert response.status_code == 201, response.text
     assert counted() == Decimal("174.00")  # (100 + 50) × 1.16: the repeated 100 once

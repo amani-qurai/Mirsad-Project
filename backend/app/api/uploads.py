@@ -11,6 +11,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, UploadFile
 
+from app.api.auth import Reader, Resolver
 from app.config import UPLOAD_MAX_BYTES
 from app.db import engine
 from app.errors import ErrorCode, MirsadError
@@ -26,7 +27,7 @@ def read_in_background(upload_id: int) -> None:
 
 
 @router.get("/branches")
-def list_branches() -> list[dict[str, Any]]:
+def list_branches(_: Reader) -> list[dict[str, Any]]:
     with engine().connect() as conn:
         return repo.branches(conn)
 
@@ -35,6 +36,7 @@ def list_branches() -> list[dict[str, Any]]:
 async def upload(
     background: BackgroundTasks,
     file: Annotated[UploadFile, File()],
+    user: Resolver,
     branch: Annotated[str | None, Form()] = None,
 ) -> dict[str, Any]:
     name = file.filename or ""
@@ -53,14 +55,14 @@ async def upload(
         branch_id = repo.branch_id(conn, code) if code else None
         if branch_id is None:
             raise MirsadError(ErrorCode.UPLOAD_BRANCH_UNKNOWN, {"file": name, "branch": code})
-        upload_id = repo.store_upload(conn, branch_id, name, data)
+        upload_id = repo.store_upload(conn, branch_id, name, data, by=user.username)
 
     background.add_task(read_in_background, upload_id)
     return {"id": upload_id, "status": "received"}
 
 
 @router.get("/uploads/{upload_id}")
-def get_upload(upload_id: int) -> dict[str, Any]:
+def get_upload(upload_id: int, _: Reader) -> dict[str, Any]:
     with engine().connect() as conn:
         found = repo.summary(conn, upload_id)
     if found is None:

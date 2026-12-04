@@ -62,6 +62,7 @@ SEVERITIES = ("warning", "held", "rejected")  # app.errors.Severity
 RETURN_CONVENTIONS = ("negative", "rtn_note")  # D-020
 VAT_BASES = ("included", "excluded_held", "excluded_add_vat")  # D-021
 RESOLUTION_KINDS = ("product", "vat", "date_format")  # D-027, D-028
+ROLES = ("owner", "resolver")  # D-030; the read-only guest comes in block two
 FORMATS = ("xlsx", "csv", "docx")  # app.pipeline.readers.table.Format
 UPLOAD_STATUSES = ("received", "processing", "read", "failed")  # D-026
 DATE_ORDERS = ("DMY", "MDY", "YMD", "TEXT")  # app.domain.dates.Order
@@ -157,6 +158,7 @@ class Upload(Base):
     status: Mapped[str] = mapped_column(Text, server_default=text("'received'"))
     date_order: Mapped[str | None] = mapped_column(Text)  # how this file wrote dates (D-016)
     processed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    uploaded_by: Mapped[str | None] = mapped_column(Text)  # the username of who sent it (M-007)
 
 
 class RawRow(Base):
@@ -300,6 +302,44 @@ class PendingMatch(Base):
 
     key: Mapped[str] = mapped_column(Text, primary_key=True)
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"), primary_key=True)
+
+
+class User(Base):
+    """A person who signs in (M-007, D-030). Never deleted; keeps the username answers
+    are recorded under. A user who leaves is disabled."""
+
+    __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint(_one_of("role", ROLES), name="role"),
+        CheckConstraint("username ~ '^[a-z][a-z0-9._-]{1,31}$'", name="username_format"),
+        CheckConstraint("length(btrim(display_name)) > 0", name="display_name"),
+        CheckConstraint("password_hash LIKE 'scrypt$%'", name="password_hashed"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(Text, unique=True)
+    display_name: Mapped[str] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(Text)
+    password_hash: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    disabled_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Session(Base):
+    """A sign-in. The token is in the browser's cookie; only its SHA-256 is here."""
+
+    __tablename__ = "sessions"
+    __table_args__ = (
+        CheckConstraint("token_hash ~ '^[0-9a-f]{64}$'", name="token_hash_hex"),
+        CheckConstraint("expires_at > created_at", name="expires_after_created"),
+        Index("ix_sessions_user_id", "user_id"),
+    )
+
+    token_hash: Mapped[str] = mapped_column(Text, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Resolution(Base):

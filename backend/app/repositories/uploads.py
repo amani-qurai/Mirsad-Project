@@ -43,11 +43,11 @@ def vat_decisions(conn: Connection) -> dict[str, Decimal]:
 # ── Uploads ──────────────────────────────────────────────────────────────────────────
 
 
-def store_upload(conn: Connection, branch: int, file_name: str, data: bytes) -> int:
-    """Keep the file the moment it arrives, before anything reads it (NN-7)."""
+def store_upload(conn: Connection, branch: int, file_name: str, data: bytes, by: str | None = None) -> int:
+    """Keep the file the moment it arrives, before anything reads it (NN-7), with who sent it."""
     return conn.execute(
         insert(Upload).values(
-            branch_id=branch, file_name=file_name, size_bytes=len(data),
+            branch_id=branch, file_name=file_name, size_bytes=len(data), uploaded_by=by,
             sha256=hashlib.sha256(data).hexdigest(), content=data,
             declared_extension=PurePath(file_name).suffix.lower().lstrip("."),
         ).returning(Upload.id)
@@ -180,6 +180,7 @@ def summary(conn: Connection, upload: int) -> dict[str, Any] | None:
     row = conn.execute(
         select(Upload.id, Upload.file_name, Upload.status, Upload.detected_format, Upload.received_at,
                Upload.processed_at, Upload.duplicate_of_upload_id, Upload.period_start, Upload.period_end,
+               Upload.uploaded_by,
                Branch.code.label("branch"))
         .join(Branch, Branch.id == Upload.branch_id).where(Upload.id == upload)
     ).one_or_none()
@@ -217,6 +218,7 @@ def summary(conn: Connection, upload: int) -> dict[str, Any] | None:
         "id": row.id, "branch": row.branch, "file_name": row.file_name, "status": row.status,
         "detected_format": row.detected_format, "received_at": iso(row.received_at),
         "processed_at": iso(row.processed_at), "duplicate_of": row.duplicate_of_upload_id,
+        "uploaded_by": row.uploaded_by,
         "period": {"start": iso(row.period_start), "end": iso(row.period_end)},
         "rows": {k: getattr(counts, k) for k in ("rows_in", "rows_kept", "rows_rejected", "rows_held", "rows_in_totals")},
         "total_amount": str(counts.total_amount),  # a decimal string: formatted by the interface (NN-4)

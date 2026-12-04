@@ -5,6 +5,7 @@ Read once here, so a change is one edit, reviewed in one place.
 
 from __future__ import annotations
 
+import os
 from decimal import Decimal
 
 # Palestinian VAT. Used only to *suggest* the correction for a branch whose
@@ -15,3 +16,10 @@ MONEY_PLACES = Decimal("0.01")
 
 # A weekly branch file is well under 1 MB; anything this large is not one (UPLOAD_TOO_LARGE).
 UPLOAD_MAX_BYTES = 20 * 1024 * 1024
+
+# Sign-in (M-007, D-030). A session lasts two weeks: Suha checks figures from her phone
+# while travelling, and signing in every day is how a password ends up on a sticky note.
+SESSION_DAYS = 14
+SESSION_COOKIE = "mirsad_session"
+# Secure cookies: sent over HTTPS only. Off only for a local http setup, by environment.
+SECURE_COOKIES = os.environ.get("MIRSAD_INSECURE_COOKIES") != "1"

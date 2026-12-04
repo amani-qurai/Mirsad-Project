@@ -44,6 +44,9 @@
     "RESOLUTION_NOT_FOUND": "There is no decision number {id}.",
     "RESOLUTION_ALREADY_REVERSED": "Decision number {id} has already been reversed.",
     "REQUEST_INVALID": "The request is missing something or is not valid: {fields}.",
+    "AUTH_REQUIRED": "Please sign in to continue.",
+    "AUTH_INVALID": "The username or password is not right.",
+    "AUTH_FORBIDDEN": "Your account can view this but not change it. Uploading files and answering questions is Rania's role.",
     "INTERNAL_ERROR": "Something went wrong on our side and nothing was changed. Try again; if it happens again, tell us what you were doing."
   }
 }
