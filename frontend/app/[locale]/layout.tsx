@@ -47,6 +47,7 @@ export default async function LocaleLayout({ children, params }: Props) {
             </Link>
             {user && (
               <nav className="nav" aria-label={nav("label")}>
+                <Link href="/dashboard">{nav("dashboard")}</Link>
                 <Link href="/report">{nav("report")}</Link>
                 <Link href="/questions">{nav("questions")}</Link>
                 {user.role === "resolver" && <Link href="/upload">{nav("upload")}</Link>}

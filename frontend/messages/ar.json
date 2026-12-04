@@ -7,7 +7,8 @@
     "label": "القائمة الرئيسية",
     "upload": "رفع الملفات",
     "report": "التقرير الأسبوعي",
-    "questions": "الأسئلة"
+    "questions": "الأسئلة",
+    "dashboard": "الفروع"
   },
   "home": {
     "title": "تقارير الفروع"
@@ -47,6 +48,65 @@
     "choose": "اختيار الملفات",
     "noneChosen": "لم تُختر ملفات بعد",
     "chosen": "{count, plural, zero {لم يُختر أي ملف} one {ملف واحد} two {ملفّان} few {# ملفات} many {# ملفًا} other {# ملف}}"
+  },
+  "dashboard": {
+    "title": "الفروع",
+    "hint": "مبيعات كل فرع في الأيام التي تختارينها، وما ينقص كل رقم.",
+    "noFiles": "لم يصل أي ملف بعد، فلا شيء يُجمع.",
+    "from": "من",
+    "to": "إلى",
+    "show": "اعرض",
+    "presets": "فترات جاهزة",
+    "preset": {
+      "week": "آخر أسبوع",
+      "fourWeeks": "آخر أربعة أسابيع",
+      "quarter": "آخر ثلاثة عشر أسبوعًا"
+    },
+    "period": "من {start} إلى {end}",
+    "comparedWith": "مقارنة بالفترة {period}",
+    "allTitle": "كل الفروع معًا",
+    "attentionTitle": "تحتاج انتباهًا أولًا",
+    "attentionHint": "أرقام هذه الفروع ليست كاملة بعد، فهي غير مرتّبة. كل واحد منها يقول ما ينقصه.",
+    "rankedTitle": "مرتّبة حسب المبيعات",
+    "noneRanked": "لا فرع له رقم كامل لهذه الأيام بعد، فلم يُرتَّب أي فرع.",
+    "unverifiedTitle": "مسجّل يدويًا، غير موثّق",
+    "rank": "المرتبة {rank}",
+    "notRanked": {
+      "held": "بانتظار قرار",
+      "days_missing": "أيام بلا ملف",
+      "no_figures": "لا أرقام",
+      "unverified": "مسجّل يدويًا"
+    },
+    "whole": "كامل: لكل يوم عمل ملف، ولا شيء معلّق أو مرفوض أو بلا منتج.",
+    "withheld": {
+      "unverified": "لا مقارنة: الأرقام المسجّلة يدويًا لا تُقارَن.",
+      "not_open": "لا مقارنة: لم يكن الفرع مفتوحًا طوال الفترة السابقة.",
+      "no_trading_days": "لا مقارنة: لا أيام عمل للمقارنة.",
+      "days_missing": "لا مقارنة: بعض أيام العمل بلا ملف، هنا أو في الفترة السابقة.",
+      "held": "لا مقارنة: مبالغ بانتظار قرار، هنا أو في الفترة السابقة."
+    },
+    "change": {
+      "up": "ارتفاع {amount}{hasRate, select, yes { ({rate})} other {}} عن {previous} قبلها",
+      "down": "انخفاض {amount}{hasRate, select, yes { ({rate})} other {}} عن {previous} قبلها",
+      "flat": "كما كانت: {previous}"
+    },
+    "andMore": "{count, plural, zero {ولا أيام أخرى} one {ويوم آخر} two {ويومان آخران} few {و# أيام أخرى} many {و# يومًا آخر} other {و# يوم آخر}}",
+    "lines": {
+      "unverified": "{amount} منه مسجّل يدويًا وغير موثّق ({count, plural, zero {لا أسطر} one {سطر واحد} two {سطران} few {# أسطر} many {# سطرًا} other {# سطر}}).",
+      "daysMissing": "لا ملف صالح عن {count, plural, zero {لا أيام عمل} one {يوم عمل واحد} two {يومَي عمل} few {# أيام عمل} many {# يوم عمل} other {# يوم عمل}}:",
+      "held": "{amount} معلّق خارج المجموع: {count, plural, zero {لا أسطر} one {سطر واحد ينتظر} two {سطران ينتظران} few {# أسطر تنتظر} many {# سطرًا ينتظر} other {# سطر ينتظر}} قرارًا.",
+      "heldDateUnknown": "{count, plural, zero {لا أسطر معلّقة} one {سطر معلّق واحد} two {سطران معلّقان} few {# أسطر معلّقة} many {# سطرًا معلّقًا} other {# سطر معلّق}} بلا تاريخ مقروء، وقد يعود إلى هذه الأيام.",
+      "filesUnread": "{count, plural, zero {لا ملفات} one {ملف واحد} two {ملفان} few {# ملفات} many {# ملفًا} other {# ملف}} لم يُقرأ بعد.",
+      "filesUnusable": "{count, plural, zero {لا ملفات} one {ملف واحد} two {ملفان} few {# ملفات} many {# ملفًا} other {# ملف}} تعذّر استخدامه.",
+      "rejected": "{count, plural, zero {لا أسطر مرفوضة} one {سطر واحد مرفوض} two {سطران مرفوضان} few {# أسطر مرفوضة} many {# سطرًا مرفوضًا} other {# سطر مرفوض}}، بقيمة {amount}.",
+      "rejectedAmountUnknown": "{count, plural, zero {لا أسطر مرفوضة} one {سطر واحد مرفوض} two {سطران مرفوضان} few {# أسطر مرفوضة} many {# سطرًا مرفوضًا} other {# سطر مرفوض}} بلا مبلغ مقروء.",
+      "outsideProduct": "يشمل {count, plural, zero {لا أسطر} one {سطرًا واحدًا} two {سطرين} few {# أسطر} many {# سطرًا} other {# سطر}} بلا منتج بعد، بقيمة {amount}.",
+      "noReturns": "{count, plural, zero {لا ملفات} one {ملف واحد} two {ملفان} few {# ملفات} many {# ملفًا} other {# ملف}} بلا أي مرتجعات؛ قد يكون المجموع أعلى مما هو.",
+      "notYet": "{count, plural, zero {لا أيام عمل} one {يوم عمل واحد} two {يوما عمل} few {# أيام عمل} many {# يوم عمل} other {# يوم عمل}} لم يأتِ بعد.",
+      "allUnverified": "غير مضاف: {amount} مسجّل يدويًا في",
+      "branchesWithoutFigures": "لا أرقام من:",
+      "branchesDaysMissing": "أيام بلا ملف في:"
+    }
   },
   "report": {
     "title": "التقرير الأسبوعي",

@@ -1,0 +1,166 @@
+// Branch figures for a date range, as the API sends them (GET /aggregates/branches, M-018,
+// D-035), and what each figure is missing, as lines the screen words (IMPACT §3.1).
+// Money arrives as decimal strings and is formatted by the shared helpers (NN-4).
+
+export type Withheld = "unverified" | "not_open" | "no_trading_days" | "days_missing" | "held";
+export type NotRanked = "held" | "days_missing" | "no_figures" | "unverified";
+
+type Completeness = {
+  outside_product: { rows: number; amount: string };
+  held: { rows: number; amount: string; rows_date_unknown: number };
+  rejected: { rows: number; amount: string; rows_amount_unknown: number; rows_date_unknown: number };
+  files_unread: number;
+  files_unusable: number;
+  files_without_returns: number;
+};
+
+export type BranchBlock = {
+  total: string;
+  rows: number;
+  completeness: Completeness & { days: { trading: number; without_figures: string[]; not_yet: number } };
+  unverified: { rows: number; total: string };
+};
+
+export type AllBlock = {
+  total: string;
+  rows: number;
+  completeness: Completeness & { days: { branches_with_days_missing: string[] }; branches_without_figures: string[] };
+  unverified: { rows: number; total: string; branches: string[] };
+};
+
+export type Change = { amount: string; rate: string | null };
+
+export type BranchFigure = {
+  branch: string;
+  rank: number | null;
+  not_ranked: NotRanked | null;
+  current: BranchBlock;
+  previous: BranchBlock;
+  change: Change | null;
+  change_withheld: Withheld | null;
+};
+
+export type Figures = {
+  period: { start: string; end: string };
+  comparison: { start: string; end: string };
+  branches: BranchFigure[];
+  all: { current: AllBlock; previous: AllBlock; change: Change | null; change_withheld: Withheld | null };
+};
+
+/** One thing a figure is missing. `key` names its sentence under dashboard.lines. */
+export type Line = {
+  key: string;
+  tone: "held" | "rejected" | "unverified" | "muted";
+  count?: number;
+  amount?: string;
+  dates?: string[];
+  branches?: string[];
+};
+
+const positive = (amount: string) => /[1-9]/.test(amount);
+
+/** What a branch's figure is missing, the worst first. Empty: the figure is whole. */
+export function branchLines(block: BranchBlock): Line[] {
+  const c = block.completeness;
+  const lines: Line[] = [];
+  if (block.unverified.rows > 0) {
+    lines.push({ key: "unverified", tone: "unverified", count: block.unverified.rows, amount: block.unverified.total });
+  }
+  if (c.days.without_figures.length > 0) {
+    lines.push({ key: "daysMissing", tone: "held", count: c.days.without_figures.length, dates: c.days.without_figures });
+  }
+  lines.push(...shared(c));
+  if (c.days.not_yet > 0) lines.push({ key: "notYet", tone: "muted", count: c.days.not_yet });
+  return lines;
+}
+
+/** What every branch added together is missing. */
+export function allLines(block: AllBlock): Line[] {
+  const c = block.completeness;
+  const lines: Line[] = [];
+  if (block.unverified.branches.length > 0) {
+    lines.push({ key: "allUnverified", tone: "unverified", amount: block.unverified.total, branches: block.unverified.branches });
+  }
+  if (c.branches_without_figures.length > 0) {
+    lines.push({ key: "branchesWithoutFigures", tone: "held", branches: c.branches_without_figures });
+  }
+  const partial = c.days.branches_with_days_missing.filter((b) => !c.branches_without_figures.includes(b));
+  if (partial.length > 0) lines.push({ key: "branchesDaysMissing", tone: "held", branches: partial });
+  lines.push(...shared(c));
+  return lines;
+}
+
+function shared(c: Completeness): Line[] {
+  const lines: Line[] = [];
+  if (c.held.rows > 0) lines.push({ key: "held", tone: "held", count: c.held.rows, amount: c.held.amount });
+  if (c.held.rows_date_unknown > 0) lines.push({ key: "heldDateUnknown", tone: "held", count: c.held.rows_date_unknown });
+  if (c.files_unread > 0) lines.push({ key: "filesUnread", tone: "rejected", count: c.files_unread });
+  if (c.files_unusable > 0) lines.push({ key: "filesUnusable", tone: "rejected", count: c.files_unusable });
+  // Rejected lines with an amount, and those without one, each counted once: "3 lines worth
+  // ₪0.00" would say the amount is known to be nothing.
+  const withAmount = c.rejected.rows - c.rejected.rows_amount_unknown;
+  if (withAmount > 0) {
+    lines.push({ key: "rejected", tone: "rejected", count: withAmount, amount: c.rejected.amount });
+  }
+  if (c.rejected.rows_amount_unknown > 0) {
+    lines.push({ key: "rejectedAmountUnknown", tone: "rejected", count: c.rejected.rows_amount_unknown });
+  }
+  if (c.outside_product.rows > 0) {
+    lines.push({ key: "outsideProduct", tone: "muted", count: c.outside_product.rows, amount: c.outside_product.amount });
+  }
+  if (c.files_without_returns > 0) lines.push({ key: "noReturns", tone: "muted", count: c.files_without_returns });
+  return lines;
+}
+
+/** Whether a change went up, down or nowhere: said in words and an arrow, never colour alone. */
+export function direction(change: Change): "up" | "down" | "flat" {
+  if (!positive(change.amount)) return "flat";
+  return change.amount.startsWith("-") ? "down" : "up";
+}
+
+// ── Ranges ────────────────────────────────────────────────────────────────────────
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86_400_000;
+
+export function isDay(value: unknown): value is string {
+  if (typeof value !== "string" || !ISO.test(value)) return false;
+  return new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
+}
+
+/** A calendar day plus some days, on the calendar alone (no clock, no time zone). */
+export function addDays(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+export type Range = { start: string; end: string };
+
+/** The ranges offered with one tap, all ending with the latest week files arrived for:
+ * that week, the four weeks to it, and the thirteen (a quarter). Any other range is typed. */
+export function presets(latestWeekStart: string | null): { key: "week" | "fourWeeks" | "quarter"; range: Range }[] {
+  if (!latestWeekStart || !isDay(latestWeekStart)) return [];
+  const end = addDays(latestWeekStart, 6);
+  return [
+    { key: "week", range: { start: latestWeekStart, end } },
+    { key: "fourWeeks", range: { start: addDays(latestWeekStart, -21), end } },
+    { key: "quarter", range: { start: addDays(latestWeekStart, -84), end } },
+  ];
+}
+
+/** Today on the branches' calendar (Asia/Hebron), as YYYY-MM-DD. */
+export function todayIn(timeZone: string, now: Date = new Date()): string {
+  // en-CA writes a date as YYYY-MM-DD; used only to compare days, never shown.
+  return new Intl.DateTimeFormat("en-CA", { timeZone, numberingSystem: "latn" }).format(now);
+}
+
+/** The latest week files arrived for that has begun: a file named for a week still to come
+ * is a mistake in its name, and the first screen should not open on it. */
+export function latestStarted(weekStarts: string[], today: string): string | null {
+  return weekStarts.filter((start) => isDay(start) && start <= today).sort().at(-1) ?? null;
+}
+
+/** The range asked for in the address, or the latest week with files; null when neither. */
+export function chosenRange(params: { start?: unknown; end?: unknown }, latestWeekStart: string | null): Range | null {
+  if (isDay(params.start) && isDay(params.end)) return { start: params.start, end: params.end };
+  return presets(latestWeekStart)[0]?.range ?? null;
+}
