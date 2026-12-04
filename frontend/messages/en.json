@@ -5,11 +5,11 @@
   },
   "nav": {
     "label": "Main",
-    "upload": "Upload files"
+    "upload": "Upload files",
+    "report": "Weekly report"
   },
   "home": {
-    "title": "Branch reports",
-    "welcome": "Hello, {name}."
+    "title": "Branch reports"
   },
   "signIn": {
     "title": "Sign in",
@@ -46,6 +46,84 @@
     "choose": "Choose files",
     "noneChosen": "No files chosen yet",
     "chosen": "{count, plural, one {# file chosen} other {# files chosen}}"
+  },
+  "report": {
+    "title": "Weekly report",
+    "weekOf": "Week of {start} to {end}",
+    "allWeeks": "All weeks",
+    "noWeeks": "No files have arrived yet.",
+    "week": "Week",
+    "files": "Files",
+    "branches": "Branches",
+    "undatedTitle": "Files with no week in their name",
+    "undatedHint": "They are kept and listed here so none is lost. They are in no week's figures.",
+    "inTotals": "In the branch totals",
+    "heldFromTotals": "Held out of the totals",
+    "rejected": "Rejected",
+    "outsideProducts": "In the totals, not yet in product figures",
+    "lines": "{count, plural, one {# line} other {# lines}}",
+    "missingBranches": "Sent nothing this week: {branches}.",
+    "allBranchesSent": "Every branch sent a file this week.",
+    "openFirst": "Files, in the order to open them",
+    "needLook": "{count, plural, one {# line needs a look} other {# lines need a look}}",
+    "missingMoney": "Missing from the branch total: {amount}",
+    "datesInferred": "{count, plural, one {# line's date was} other {# lines' dates were}} read the way the rest of the file writes dates.",
+    "reasonsTitle": "Reasons this week",
+    "reason": "Reason",
+    "outcome": "Outcome",
+    "informational": "For information",
+    "waiting": "Waiting to be read",
+    "failed": "Could not be read; nothing from it is counted",
+    "attention": {
+      "unread": "Not read",
+      "unusable": "Could not be used",
+      "held": "Held",
+      "rejected": "Rejected lines",
+      "questions": "Product questions",
+      "warning": "Worth a look",
+      "clean": "Clean",
+      "copy": "Copy, counted once"
+    },
+    "severity": {
+      "warning": "Warning",
+      "held": "Held",
+      "rejected": "Rejected"
+    },
+    "linesHeader": "Lines"
+  },
+  "reasons": {
+    "FILE_FORMAT_UNSUPPORTED": "Not a format we read",
+    "FILE_ENCODING_UNDETECTED": "Text encoding unknown",
+    "FILE_DELIMITER_UNDETECTED": "Column separator unknown",
+    "FILE_TABLE_AMBIGUOUS": "More than one table",
+    "FILE_EMPTY": "No data rows",
+    "FILE_HEADERS_UNRECOGNISED": "Columns not recognised",
+    "FILE_EXACT_DUPLICATE": "Copy of a file already read",
+    "ROW_MISSING_DATE": "No date",
+    "ROW_MISSING_AMOUNT": "No amount",
+    "ROW_MISSING_PRODUCT": "No product name",
+    "ROW_MISSING_QUANTITY": "No quantity",
+    "ROW_AMOUNT_UNPARSEABLE": "Amount unreadable",
+    "ROW_AMOUNT_AMBIGUOUS": "Amount could be read two ways",
+    "ROW_QUANTITY_UNPARSEABLE": "Quantity unreadable",
+    "ROW_RETURN_SIGN_FLIPPED": "Refund written as a sale, counted as a refund",
+    "FILE_NO_RETURNS": "Not a single refund",
+    "FILE_AMOUNTS_EX_VAT": "Amounts before VAT, waiting for a decision",
+    "FILE_VAT_ADDED": "VAT added, as decided",
+    "FILE_DISCOUNT_DEDUCTED": "Discount deducted",
+    "ROW_DISCOUNT_UNPARSEABLE": "Discount unreadable",
+    "TXN_ID_MISSING": "No transaction number",
+    "TXN_ID_REUSED": "Transaction number used for different sales",
+    "TXN_DUPLICATE_WITHIN_FILE": "Line repeated in the same file",
+    "TXN_DUPLICATE_IN_BRANCH": "Sale already counted from another file",
+    "ROW_DATE_UNPARSEABLE": "Date unreadable",
+    "ROW_DATE_OUT_OF_RANGE": "Date outside the file's week",
+    "DATE_FORMAT_AMBIGUOUS": "Date could be either of two days",
+    "DATE_FORMAT_INFERRED": "Date read the way the rest of the file writes dates",
+    "FILE_DATE_FORMAT_CHANGED": "Date format changed, waiting for confirmation",
+    "PRODUCT_NEW": "New product",
+    "PRODUCT_MATCH_UNCONFIRMED": "Product match to confirm",
+    "PRODUCT_NAME_CONFLICT": "Name and code point to different products"
   },
   "locale": {
     "switch": "العربية"

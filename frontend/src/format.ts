@@ -9,7 +9,7 @@ import { INTL_TAG, MARKET, type Locale } from "./locale";
 
 type Amount = number | string;
 
-const cache = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat>();
+const cache = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat | Intl.ListFormat>();
 
 function numberFormat(locale: Locale, options: Intl.NumberFormatOptions): Intl.NumberFormat {
   const key = `n|${locale}|${JSON.stringify(options)}`;
@@ -54,4 +54,15 @@ export function formatPercent(locale: Locale, value: Amount): string {
 /** A calendar date in the client's timezone. `value` is a Date or an ISO string. */
 export function formatDate(locale: Locale, value: Date | string): string {
   return dateFormat(locale, { dateStyle: "medium" }).format(new Date(value));
+}
+
+/** A list of names joined the way the language joins them («أ وب وج», "a, b and c"). */
+export function formatList(locale: Locale, items: string[]): string {
+  const key = `l|${locale}`;
+  let formatter = cache.get(key) as Intl.ListFormat | undefined;
+  if (!formatter) {
+    formatter = new Intl.ListFormat(INTL_TAG[locale], { style: "long", type: "conjunction" });
+    cache.set(key, formatter);
+  }
+  return formatter.format(items);
 }

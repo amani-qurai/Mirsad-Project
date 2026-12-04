@@ -8,6 +8,7 @@ import type { Branch, Upload } from "../api/uploads";
 import { finished, readUntilDone } from "../api/uploads";
 import { formatCurrency, formatDate, formatNumber } from "../format";
 import { localeOf } from "../locale";
+import { wordContext } from "../context";
 import { ErrorMessage } from "./ErrorMessage";
 
 type Sent =
@@ -111,7 +112,7 @@ export function UploadForm({ branches }: { branches: Branch[] }) {
         <ul className="sent" aria-live="polite">
           {sent.map((item, i) => (
             <li key={i} className="card">
-              <SentFile item={item} />
+              <SentFile item={item} names={new Map(branches.map((b) => [b.code, b.name]))} />
             </li>
           ))}
         </ul>
@@ -120,7 +121,7 @@ export function UploadForm({ branches }: { branches: Branch[] }) {
   );
 }
 
-function SentFile({ item }: { item: Sent }) {
+function SentFile({ item, names }: { item: Sent; names: Map<string, string> }) {
   const t = useTranslations("upload");
   return (
     <>
@@ -128,15 +129,15 @@ function SentFile({ item }: { item: Sent }) {
         <bdi>{item.name}</bdi>
       </p>
       {item.state === "sending" && <p className="muted">{t("sending")}</p>}
-      {item.state === "refused" && <ErrorMessage error={item.error} />}
+      {item.state === "refused" && <ErrorMessage error={item.error} names={names} />}
       {item.state === "reading" && <p className="muted">{t("reading")}</p>}
       {item.state === "still-reading" && <p className="muted">{t("stillReading")}</p>}
-      {item.state === "done" && <Outcome upload={item.upload} />}
+      {item.state === "done" && <Outcome upload={item.upload} names={names} />}
     </>
   );
 }
 
-function Outcome({ upload }: { upload: Upload }) {
+function Outcome({ upload, names }: { upload: Upload; names: Map<string, string> }) {
   const t = useTranslations("upload");
   const errors = useTranslations("errors");
   const locale = localeOf(useLocale());
@@ -149,7 +150,7 @@ function Outcome({ upload }: { upload: Upload }) {
       )}
       {findings.map((f, i) => (
         <p key={i} className={`finding ${f.severity}`}>
-          {errors.has(f.code) ? errors(f.code, f.context) : errors("INTERNAL_ERROR")}
+          {errors.has(f.code) ? errors(f.code, wordContext(f.context, locale, names)) : errors("INTERNAL_ERROR")}
         </p>
       ))}
       {upload.duplicate_of === null && (

@@ -8,10 +8,17 @@ export default async function SignIn({ params }: { params: Promise<{ locale: str
   setRequestLocale(locale);
   if (await currentUser()) redirect({ href: "/", locale });
   const t = await getTranslations("signIn");
+  const app = await getTranslations("app");
   return (
-    <main className="page narrow">
-      <h1>{t("title")}</h1>
-      <SignInForm />
+    <main className="sign-in">
+      <div className="card">
+        <div className="sign-in-head">
+          <span className="brand-mark" aria-hidden="true" />
+          <h1>{t("title")}</h1>
+          <p>{app("description")}</p>
+        </div>
+        <SignInForm />
+      </div>
     </main>
   );
 }

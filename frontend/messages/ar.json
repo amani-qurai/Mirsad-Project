@@ -5,11 +5,11 @@
   },
   "nav": {
     "label": "القائمة الرئيسية",
-    "upload": "رفع الملفات"
+    "upload": "رفع الملفات",
+    "report": "التقرير الأسبوعي"
   },
   "home": {
-    "title": "تقارير الفروع",
-    "welcome": "أهلًا {name}."
+    "title": "تقارير الفروع"
   },
   "signIn": {
     "title": "تسجيل الدخول",
@@ -46,6 +46,84 @@
     "choose": "اختيار الملفات",
     "noneChosen": "لم تُختر ملفات بعد",
     "chosen": "{count, plural, zero {لم يُختر أي ملف} one {ملف واحد} two {ملفّان} few {# ملفات} many {# ملفًا} other {# ملف}}"
+  },
+  "report": {
+    "title": "التقرير الأسبوعي",
+    "weekOf": "أسبوع {start} إلى {end}",
+    "allWeeks": "كل الأسابيع",
+    "noWeeks": "لم تصل ملفات بعد.",
+    "week": "الأسبوع",
+    "files": "الملفات",
+    "branches": "الفروع",
+    "undatedTitle": "ملفات لا يذكر اسمها أسبوعًا",
+    "undatedHint": "محفوظة ومعروضة هنا كي لا يضيع شيء منها، وهي خارج أرقام أي أسبوع.",
+    "inTotals": "في مجاميع الفروع",
+    "heldFromTotals": "معلّق خارج المجاميع",
+    "rejected": "مرفوض",
+    "outsideProducts": "في المجاميع، وليس بعد في أرقام المنتجات",
+    "lines": "{count, plural, zero {لا أسطر} one {سطر واحد} two {سطران} few {# أسطر} many {# سطرًا} other {# سطر}}",
+    "missingBranches": "لم يُرسل شيئًا هذا الأسبوع: {branches}.",
+    "allBranchesSent": "أرسلت كل الفروع ملفًا هذا الأسبوع.",
+    "openFirst": "الملفات، بالترتيب الذي تُفتح به",
+    "needLook": "{count, plural, zero {لا أسطر تحتاج نظرة} one {سطر واحد يحتاج نظرة} two {سطران يحتاجان نظرة} few {# أسطر تحتاج نظرة} many {# سطرًا يحتاج نظرة} other {# سطر يحتاج نظرة}}",
+    "missingMoney": "ناقص من مجموع الفرع: {amount}",
+    "datesInferred": "قُرئ تاريخ {count, plural, zero {لا أسطر} one {سطر واحد} two {سطرين} few {# أسطر} many {# سطرًا} other {# سطر}} وفق طريقة كتابة التاريخ في باقي الملف.",
+    "reasonsTitle": "أسباب هذا الأسبوع",
+    "reason": "السبب",
+    "outcome": "النتيجة",
+    "informational": "للعلم",
+    "waiting": "بانتظار القراءة",
+    "failed": "تعذّرت قراءته؛ لم يُحسب منه شيء",
+    "attention": {
+      "unread": "لم يُقرأ",
+      "unusable": "غير صالح للاستخدام",
+      "held": "معلّق",
+      "rejected": "أسطر مرفوضة",
+      "questions": "أسئلة منتجات",
+      "warning": "يستحق نظرة",
+      "clean": "سليم",
+      "copy": "نسخة، حُسبت مرة واحدة"
+    },
+    "severity": {
+      "warning": "تنبيه",
+      "held": "معلّق",
+      "rejected": "مرفوض"
+    },
+    "linesHeader": "الأسطر"
+  },
+  "reasons": {
+    "FILE_FORMAT_UNSUPPORTED": "صيغة لا نقرؤها",
+    "FILE_ENCODING_UNDETECTED": "ترميز النص غير معروف",
+    "FILE_DELIMITER_UNDETECTED": "فاصل الأعمدة غير معروف",
+    "FILE_TABLE_AMBIGUOUS": "أكثر من جدول",
+    "FILE_EMPTY": "لا صفوف بيانات",
+    "FILE_HEADERS_UNRECOGNISED": "أعمدة غير معروفة",
+    "FILE_EXACT_DUPLICATE": "نسخة من ملف قُرئ سابقًا",
+    "ROW_MISSING_DATE": "بلا تاريخ",
+    "ROW_MISSING_AMOUNT": "بلا مبلغ",
+    "ROW_MISSING_PRODUCT": "بلا اسم منتج",
+    "ROW_MISSING_QUANTITY": "بلا كمية",
+    "ROW_AMOUNT_UNPARSEABLE": "مبلغ غير مقروء",
+    "ROW_AMOUNT_AMBIGUOUS": "مبلغ يحتمل قراءتين",
+    "ROW_QUANTITY_UNPARSEABLE": "كمية غير مقروءة",
+    "ROW_RETURN_SIGN_FLIPPED": "مرتجع مكتوب كبيع، حُسب مرتجعًا",
+    "FILE_NO_RETURNS": "لا مرتجعات إطلاقًا",
+    "FILE_AMOUNTS_EX_VAT": "مبالغ قبل الضريبة، بانتظار قرار",
+    "FILE_VAT_ADDED": "أُضيفت الضريبة كما تقرّر",
+    "FILE_DISCOUNT_DEDUCTED": "طُرح الخصم",
+    "ROW_DISCOUNT_UNPARSEABLE": "خصم غير مقروء",
+    "TXN_ID_MISSING": "بلا رقم حركة",
+    "TXN_ID_REUSED": "رقم حركة لمبيعات مختلفة",
+    "TXN_DUPLICATE_WITHIN_FILE": "سطر مكرر في الملف نفسه",
+    "TXN_DUPLICATE_IN_BRANCH": "بيع محسوب من ملف آخر",
+    "ROW_DATE_UNPARSEABLE": "تاريخ غير مقروء",
+    "ROW_DATE_OUT_OF_RANGE": "تاريخ خارج أسبوع الملف",
+    "DATE_FORMAT_AMBIGUOUS": "تاريخ يحتمل يومين",
+    "DATE_FORMAT_INFERRED": "تاريخ قُرئ وفق باقي الملف",
+    "FILE_DATE_FORMAT_CHANGED": "تغيّرت صيغة التاريخ، بانتظار تأكيد",
+    "PRODUCT_NEW": "منتج جديد",
+    "PRODUCT_MATCH_UNCONFIRMED": "مطابقة منتج بانتظار تأكيد",
+    "PRODUCT_NAME_CONFLICT": "الاسم والرمز يشيران إلى منتجين"
   },
   "locale": {
     "switch": "English"

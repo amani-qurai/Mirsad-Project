@@ -32,7 +32,7 @@ export function SignInForm() {
   }
 
   return (
-    <form className="card form" onSubmit={submit}>
+    <form className="form" onSubmit={submit}>
       <label className="field">
         <span>{t("username")}</span>
         <input name="username" autoComplete="username" dir="ltr" required autoFocus />

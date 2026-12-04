@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCurrency, formatDate, formatNumber, formatPercent } from "./format";
+import { formatCurrency, formatDate, formatList, formatNumber, formatPercent } from "./format";
 import { LOCALES } from "./locale";
 
 const ARABIC_INDIC = /[٠-٩۰-۹]/;
@@ -39,5 +39,10 @@ describe("shared Intl helpers (NN-4)", () => {
     // 22:30 UTC on 5 Dec is 00:30 on 6 Dec in Hebron (UTC+2 in winter).
     expect(formatDate("en", "2026-12-05T22:30:00Z")).toBe("Dec 6, 2026");
     expect(formatDate("en", "2026-12-05T21:30:00Z")).toBe("Dec 5, 2026");
+  });
+
+  it("joins names the way each language does", () => {
+    expect(formatList("en", ["Jenin", "Salfit", "Jericho"])).toBe("Jenin, Salfit, and Jericho");
+    expect(formatList("ar", ["جنين", "سلفيت"])).toBe("جنين وسلفيت");
   });
 });
