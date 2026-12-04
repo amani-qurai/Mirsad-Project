@@ -380,3 +380,40 @@ PRs #2–#11 (planning docs, M-008, M-009, M-005, M-006, M-004, M-013, M-011, M-
 **Noticed, not changed (M-013's behaviour):** a row rejected for a missing date still adds its product to the catalogue (`PRODUCT_NEW`). The product was sold; the row just can't be placed in a week. Left as it is; flagged for review.
 
 **Not in this task:** the upload screen (next, on M-002's i18n), the resolve queue (M-014/M-015), replaying resolutions on held files (M-016), who uploaded (M-007).
+
+---
+
+## D-027 — The resolve queue: product questions answered once, reversible, on record
+
+**Decided:** 4 Dec 2026 · **By:** Amani, implemented with Claude Code · **Task:** M-014 (API only, as cut in §7)
+
+**What the client and Rania asked.** "Rania, and only Rania" decides; every decision is reversible, with who and when; "ask me a question, take the answer, remember it", not a settings page; "let me fix a name once"; and anything the system cannot resolve is "on the screen, named and counted" (ANSWERS.md §8, RANIA-MEETING.md).
+
+**The queue shows everything waiting on a person** (`GET /queue`): all ten held codes, counted. Product questions are grouped by what one answer settles, with the rows, branches, the candidates the code suggests, and the amount that counts in the branch total but is missing from product figures. Every other held finding is listed per file and code, marked not yet answerable.
+
+**Product questions are answered here; the rest with M-016.** Product questions are the bulk of the queue (block one keeps matching crude on purpose, §7.1) and only change product figures. VAT, a changed date format, an ambiguous table or unknown columns, and ambiguous row values all need the stored file read again with the answer, which is what M-016 (replay) does. Splitting there keeps each piece reviewable before 12 December.
+
+**One answer, every row** (`POST /queue/products/answer`): «this spelling is that product», or «a product we did not have». The answer goes into the catalogue, and then **every open product question is asked again of the catalogue** with the same `Catalogue.match` that asked it at upload. There is no second copy of the matching rules to drift. One answer covers every spelling with the same comparison key (NN-5); a spelling with lost characters only itself (D-011); a name/code conflict only that pair. The answer also accepts the code the name arrived with: she saw it when she answered, and without it «a new product» would at once raise a name/code conflict and ask her again (found in testing). Later uploads match on their own (D-018).
+
+**Reversible** (`POST /resolutions/{id}/reverse`): the answer leaves the catalogue, and the rows it decided become questions again: those it settled (their old finding reopens) and those later uploads matched through it (they get a new finding). Exactly one open question per row, tested. A product an answer created stays, because rows may point at it and products are never deleted; that spelling just no longer reaches it.
+
+**On record, never deleted, never edited** (`GET /resolutions`). An answer is a row with who and when; a reversal is recorded on the same row, once. Triggers refuse delete, any edit, and un-reversing. A settled finding keeps the answer that settled it, so history survives a reversal.
+
+**Who decided: free text until M-007.** Each answer carries `by` (required, not blank). M-007 replaces it with the signed-in user; the column stays.
+
+**An answer and an upload never run at once** (the same advisory lock as D-026): both change the shared catalogue.
+
+**A held file stays held.** Answering a row's product in a file that waits on VAT gives it its product, but it still counts nowhere until the file's own question is answered.
+
+**New codes, both locales:** `QUESTION_NOT_OPEN` (409), `PRODUCT_NOT_FOUND` (404), `RESOLUTION_NOT_FOUND` (404), `RESOLUTION_ALREADY_REVERSED` (409), and `REQUEST_INVALID` (422), which replaces FastAPI's English validation sentence with a code and the field names (NN-6).
+
+**Migration 4:** `resolutions`; `findings.resolution_id`; `row_results.product_spelling` and `product_code` (the name and code as validation read them, so an answer finds its rows). No downgrade.
+
+**Changed after Imam's review of #16** (67 real files through the API):
+- **A question is a spelling with the code its rows arrived with.** One spelling under several codes was one question whose number (487 rows) was not what its answer moved (33). Now each code is its own question, the answer names it by spelling and `product_code`, and it settles exactly that question's rows, returning `rows_settled`. The number beside a question is the number that moves. Rows of the same spelling under another code stay their own question, even where the catalogue would now match them: Rania answers what she sees.
+- **Reversing never invents a product.** The reversal wrote a product id the tables did not have yet (a 500). Products are now saved before any row refers to them, in answers and in reversals, and a reversed spelling becomes a question again, with the product it was answered as for its candidate, instead of quietly becoming a new product.
+- **A reversed answer is forgotten by the stored catalogue too.** Found while testing the above: saving merged the catalogue into the tables, so a reversed spelling stayed and the next upload matched by an answer nobody stood behind. Spellings, keys and codes are now written as they are.
+- **`product_id` on the way out and in.** Candidates are `{product_id, name}`. The answer takes `product_id` or `new_product: true`, exactly one; a missing `product_id` is a `REQUEST_INVALID`, never read as «new».
+- **Any unforeseen failure leaves as `INTERNAL_ERROR`**, a code with both translations, never Starlette's English text (NN-6).
+
+**Revisit if:** Rania finds answering per spelling too slow on real volumes. Then a bulk answer («all these spellings are one product») is the next step, before any fuzzy matching.

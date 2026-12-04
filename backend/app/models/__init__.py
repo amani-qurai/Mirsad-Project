@@ -213,6 +213,10 @@ class RowResult(Base):
     is_return: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"))
     txn_id: Mapped[str | None] = mapped_column(Text)  # as the till wrote it
+    # The name and code as the till wrote them: what a product answer is matched against,
+    # and what reversing one re-asks about (M-014, D-027).
+    product_spelling: Mapped[str | None] = mapped_column(Text)
+    product_code: Mapped[str | None] = mapped_column(Text)
 
 
 class Finding(Base):
@@ -238,6 +242,8 @@ class Finding(Base):
     severity: Mapped[str] = mapped_column(Text)
     context: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # The answer that settled this finding. Open while null, or while that answer is reversed.
+    resolution_id: Mapped[int | None] = mapped_column(ForeignKey("resolutions.id", ondelete="RESTRICT"), index=True)
 
 
 # ── The product catalogue, kept between uploads (D-018, D-026) ──────────────────────
@@ -288,3 +294,30 @@ class PendingMatch(Base):
 
     key: Mapped[str] = mapped_column(Text, primary_key=True)
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"), primary_key=True)
+
+
+class Resolution(Base):
+    """A person's answer, kept forever with who and when (ANSWERS.md §8, D-027).
+
+    Reversing an answer does not delete it: the reversal is recorded on the same row, once.
+    """
+
+    __tablename__ = "resolutions"
+    __table_args__ = (
+        CheckConstraint("length(btrim(decided_by)) > 0", name="decided_by"),
+        CheckConstraint("(reversed_at IS NULL) = (reversed_by IS NULL)", name="reversal_complete"),
+        CheckConstraint("reversed_by IS NULL OR length(btrim(reversed_by)) > 0", name="reversed_by"),
+        CheckConstraint("reversed_at IS NULL OR reversed_at >= decided_at", name="reversed_after_decided"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    # The question: this spelling (and, for a name/code conflict, with this code) …
+    spelling: Mapped[str] = mapped_column(Text)
+    product_code: Mapped[str | None] = mapped_column(Text)
+    # … is this product. created_product: the answer was "a product we did not have".
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"))
+    created_product: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    decided_by: Mapped[str] = mapped_column(Text)  # who, until M-007 brings logins
+    decided_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    reversed_by: Mapped[str | None] = mapped_column(Text)
+    reversed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))

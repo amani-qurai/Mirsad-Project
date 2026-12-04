@@ -34,6 +34,12 @@
     "UPLOAD_BRANCH_UNKNOWN": "We could not tell which branch {file} belongs to. Choose the branch, or name the file after the branch and the first day of its week, like nablus-2026-11-14.csv.",
     "UPLOAD_BRANCH_MISMATCH": "The file name {file} says it belongs to {from_name}, and you chose {chosen}. It was not stored until they agree.",
     "UPLOAD_TOO_LARGE": "{file} is larger than {max_mb} MB, so it was not stored. Weekly branch files are far smaller; check it is the right file.",
-    "UPLOAD_NOT_FOUND": "There is no uploaded file number {id}."
+    "UPLOAD_NOT_FOUND": "There is no uploaded file number {id}.",
+    "QUESTION_NOT_OPEN": "There is no open question about {spelling}. It may have just been answered; refresh the list.",
+    "PRODUCT_NOT_FOUND": "There is no product number {product}.",
+    "RESOLUTION_NOT_FOUND": "There is no decision number {id}.",
+    "RESOLUTION_ALREADY_REVERSED": "Decision number {id} has already been reversed.",
+    "REQUEST_INVALID": "The request is missing something or is not valid: {fields}.",
+    "INTERNAL_ERROR": "Something went wrong on our side and nothing was changed. Try again; if it happens again, tell us what you were doing."
   }
 }
