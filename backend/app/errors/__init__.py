@@ -37,6 +37,7 @@ class ErrorCode(StrEnum):
     UPLOAD_TOO_LARGE = "UPLOAD_TOO_LARGE"
     UPLOAD_NOT_FOUND = "UPLOAD_NOT_FOUND"
     WEEK_NOT_FOUND = "WEEK_NOT_FOUND"
+    RANGE_INVALID = "RANGE_INVALID"
     # ── An answer the API could not take (nothing changed) ──────────────────
     QUESTION_NOT_OPEN = "QUESTION_NOT_OPEN"
     VAT_QUESTION_NOT_OPEN = "VAT_QUESTION_NOT_OPEN"
@@ -114,6 +115,7 @@ SEVERITY: dict[ErrorCode, Severity] = {
     ErrorCode.UPLOAD_TOO_LARGE: Severity.REJECTED,
     ErrorCode.UPLOAD_NOT_FOUND: Severity.REJECTED,
     ErrorCode.WEEK_NOT_FOUND: Severity.REJECTED,
+    ErrorCode.RANGE_INVALID: Severity.REJECTED,
     ErrorCode.QUESTION_NOT_OPEN: Severity.REJECTED,
     ErrorCode.VAT_QUESTION_NOT_OPEN: Severity.REJECTED,
     ErrorCode.DATE_FORMAT_QUESTION_NOT_OPEN: Severity.REJECTED,

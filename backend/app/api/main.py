@@ -16,6 +16,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.api.aggregates import router as aggregates_router
 from app.api.auth import router as auth_router
 from app.api.queue import router as queue_router
 from app.api.reports import router as reports_router
@@ -33,6 +34,7 @@ STATUS = {
     ErrorCode.AUTH_FORBIDDEN: 403,
     ErrorCode.UPLOAD_NOT_FOUND: 404,
     ErrorCode.WEEK_NOT_FOUND: 404,
+    ErrorCode.RANGE_INVALID: 400,
     ErrorCode.PRODUCT_NOT_FOUND: 404,
     ErrorCode.RESOLUTION_NOT_FOUND: 404,
     ErrorCode.QUESTION_NOT_OPEN: 409,
@@ -66,6 +68,7 @@ app.include_router(auth_router)
 app.include_router(router)
 app.include_router(queue_router)
 app.include_router(reports_router)
+app.include_router(aggregates_router)
 
 
 @app.exception_handler(MirsadError)

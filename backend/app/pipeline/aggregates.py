@@ -1,0 +1,229 @@
+"""Branch figures for any date range, each with what it is missing (M-018, D-035).
+
+Every figure carries its **completeness block** (IMPACT §3.1): the client's own sentence,
+"this branch's total includes 34 rows with no product, worth ₪2,100", as data. Codes,
+counts and money, never sentences (NN-6); the screen words them.
+
+A block says, for one branch and one period:
+
+- ``total`` and ``rows``: what is counted.
+- ``outside_product``: counted in the total, not yet in product figures.
+- ``held``: out of the total until a person answers; some may have no readable date and
+  are stated for every range their file touches.
+- ``rejected``: out of everything, each with its reason in the data quality report.
+- ``days``: the trading days in the range, and the ones no usable file covers. A day in
+  the future is not a missing day; it is ``not_yet``.
+- ``files_unread`` / ``files_unusable``: files that arrived and gave nothing yet.
+- ``files_without_returns``: files that say the branch refunded nothing, so the total may
+  be too high (D-020).
+- ``unverified``: the part from hand-recorded weeks (D-034).
+
+A change against the comparison period is given only when the comparison is fair enough
+to read as a fact; otherwise the reason it is withheld. A −60% built on two missing files
+is the failure this project exists to prevent.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections import defaultdict
+from decimal import Decimal
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import Engine
+
+from app.config import CLOSED_WEEKDAYS, TIME_ZONE
+from app.domain import periods
+from app.repositories import aggregates as repo
+
+ZERO = Decimal("0.00")
+MONEY = ("total", "outside_product", "held", "rejected")
+COUNTS = ("rows", "outside_product_rows", "held_rows", "held_rows_date_unknown", "rejected_rows",
+          "rejected_rows_amount_unknown", "rejected_rows_date_unknown")
+
+# Why a change is not given, in the order they are checked.
+UNVERIFIED, NOT_OPEN, NO_TRADING_DAYS, DAYS_MISSING, HELD = (
+    "unverified", "not_open", "no_trading_days", "days_missing", "held")
+NO_FIGURES = "no_figures"
+
+
+def today() -> dt.date:
+    return dt.datetime.now(ZoneInfo(TIME_ZONE)).date()
+
+
+def _empty() -> dict[str, Any]:
+    return {**{k: ZERO for k in MONEY}, **{k: 0 for k in COUNTS}}
+
+
+def _add(into: dict[str, Any], row: Any) -> None:
+    for k in MONEY:
+        into[k] += getattr(row, k)
+    for k in COUNTS:
+        into[k] += getattr(row, k)
+
+
+def _block(sums: dict[str, Any], unverified: dict[str, Any], days: dict[str, Any], files: dict[str, int]) -> dict[str, Any]:
+    return {
+        "total": str(sums["total"]),
+        "rows": sums["rows"],
+        "completeness": {
+            "outside_product": {"rows": sums["outside_product_rows"], "amount": str(sums["outside_product"])},
+            "held": {"rows": sums["held_rows"], "amount": str(sums["held"]),
+                     "rows_date_unknown": sums["held_rows_date_unknown"]},
+            "rejected": {"rows": sums["rejected_rows"], "amount": str(sums["rejected"]),
+                         "rows_amount_unknown": sums["rejected_rows_amount_unknown"],
+                         "rows_date_unknown": sums["rejected_rows_date_unknown"]},
+            "days": days,
+            **files,
+        },
+        "unverified": {"rows": unverified["rows"], "total": str(unverified["total"])},
+    }
+
+
+def _period(engine_rows: list[Any], engine_files: list[Any], branches: list[Any],
+            start: dt.date, end: dt.date, now: dt.date) -> dict[int, dict[str, Any]]:
+    """One period, every branch: its block, and the facts the comparison needs."""
+    sums: dict[int, dict[str, Any]] = defaultdict(_empty)
+    hand: dict[int, dict[str, Any]] = defaultdict(_empty)
+    for r in engine_rows:
+        _add(sums[r.branch_id], r)
+        if r.unverified:
+            _add(hand[r.branch_id], r)
+    by_branch: dict[int, list[Any]] = defaultdict(list)
+    for f in engine_files:
+        by_branch[f.branch_id].append(f)
+
+    out = {}
+    for b in branches:
+        mine = by_branch[b.id]
+        copies = [f for f in mine if f.duplicate_of_upload_id is not None]
+        own = [f for f in mine if f.duplicate_of_upload_id is None]
+        unread = [f for f in own if f.status != "read"]
+        unusable = [f for f in own if f.status == "read" and f.unusable]
+        usable = [f for f in own if f.status == "read" and not f.unusable] + [f for f in copies if f.status == "read"]
+        trading = periods.trading_days(start, min(end, now), CLOSED_WEEKDAYS, b.opened_at, b.closed_at)
+        not_yet = periods.trading_days(max(start, now + periods.DAY), end, CLOSED_WEEKDAYS, b.opened_at, b.closed_at) \
+            if end > now else []
+        missing = periods.uncovered(trading, [(f.first, f.last) for f in usable])
+        days = {"trading": len(trading), "without_figures": [d.isoformat() for d in missing], "not_yet": len(not_yet)}
+        files = {"files_unread": len(unread), "files_unusable": len(unusable),
+                 "files_without_returns": sum(1 for f in own if f.no_returns)}
+        unverified = hand[b.id]["rows"] > 0 or any(f.unverified for f in mine)
+        out[b.id] = {
+            "block": _block(sums[b.id], hand[b.id], days, files),
+            "sums": sums[b.id], "hand": hand[b.id], "unverified": unverified,
+            "trading": len(trading), "missing": len(missing), "has_figures": bool(usable) or sums[b.id]["rows"] > 0,
+        }
+    return out
+
+
+def _withheld(now: dict[str, Any], before: dict[str, Any], opened: dt.date | None, compare_start: dt.date) -> str | None:
+    if now["unverified"] or before["unverified"]:
+        return UNVERIFIED
+    if periods.opened_within(opened, compare_start):
+        return NOT_OPEN
+    if not now["trading"] or not before["trading"]:
+        return NO_TRADING_DAYS
+    if now["missing"] or before["missing"]:
+        return DAYS_MISSING
+    if now["sums"]["held_rows"] or before["sums"]["held_rows"]:
+        return HELD
+    return None
+
+
+def _not_ranked(now: dict[str, Any]) -> str | None:
+    """Why a branch is left out of the ranking, or None. A ranking places a branch against
+    the others, so only a whole figure may be placed: a branch at the bottom because two
+    files are missing, or because its money waits on a VAT answer, is the broken file
+    that nearly closed a branch (CLAUDE.md). It is listed after, with its figure and why."""
+    if now["unverified"]:
+        return UNVERIFIED
+    if not now["has_figures"]:
+        return NO_FIGURES
+    if now["missing"]:
+        return DAYS_MISSING
+    if now["sums"]["held_rows"]:
+        return HELD
+    return None
+
+
+def _change(current: Decimal, previous: Decimal) -> dict[str, str | None]:
+    amount, rate = periods.change(current, previous)
+    return {"amount": str(amount), "rate": None if rate is None else str(rate)}
+
+
+def branch_figures(engine: Engine, start: dt.date, end: dt.date,
+                   compare: tuple[dt.date, dt.date] | None = None, now: dt.date | None = None) -> dict[str, Any]:
+    compare_start, compare_end = compare or periods.previous_period(start, end)
+    now = now or today()
+    with engine.connect() as conn:
+        branches = repo.branches(conn)
+        current = _period(repo.rows(conn, start, end), repo.files(conn, start, end), branches, start, end, now)
+        previous = _period(repo.rows(conn, compare_start, compare_end), repo.files(conn, compare_start, compare_end),
+                           branches, compare_start, compare_end, now)
+
+    listed = []
+    for b in branches:
+        now_b, before_b = current[b.id], previous[b.id]
+        reason = _withheld(now_b, before_b, b.opened_at, compare_start)
+        not_ranked = _not_ranked(now_b)
+        listed.append({
+            "branch": b.code,
+            "not_ranked": not_ranked,
+            "current": now_b["block"],
+            "previous": before_b["block"],
+            "change": None if reason else _change(now_b["sums"]["total"], before_b["sums"]["total"]),
+            "change_withheld": reason,
+        })
+    # Ranked by total; a branch that cannot be ranked is listed after, with the reason.
+    ranked = sorted((x for x in listed if x["not_ranked"] is None), key=lambda x: (-Decimal(x["current"]["total"]), x["branch"]))
+    for i, x in enumerate(ranked, 1):
+        x["rank"] = i
+    order = (HELD, DAYS_MISSING, NO_FIGURES, UNVERIFIED)  # the nearest to rankable first
+    rest = sorted((x for x in listed if x["not_ranked"] is not None),
+                  key=lambda x: (order.index(x["not_ranked"]), x["branch"]))
+    for x in rest:
+        x["rank"] = None
+
+    return {
+        "period": {"start": start.isoformat(), "end": end.isoformat()},
+        "comparison": {"start": compare_start.isoformat(), "end": compare_end.isoformat()},
+        "branches": ranked + rest,
+        "all": _all(branches, current, previous, compare_start),
+    }
+
+
+def _all(branches: list[Any], current: dict[int, Any], previous: dict[int, Any], compare_start: dt.date) -> dict[str, Any]:
+    """Every branch added together, hand-recorded weeks left out (D-034) and stated beside."""
+
+    def verified(period: dict[int, Any]) -> dict[str, Any]:
+        sums, hand = _empty(), _empty()
+        for b in branches:
+            for k in (*MONEY, *COUNTS):
+                sums[k] += period[b.id]["sums"][k] - period[b.id]["hand"][k]
+                hand[k] += period[b.id]["hand"][k]
+        days_missing = sorted(b.code for b in branches if period[b.id]["missing"] and not period[b.id]["unverified"])
+        files = {k: sum(period[b.id]["block"]["completeness"][k] for b in branches)
+                 for k in ("files_unread", "files_unusable", "files_without_returns")}
+        block = _block(sums, hand, {"branches_with_days_missing": days_missing}, files)
+        block["unverified"]["branches"] = sorted(b.code for b in branches if period[b.id]["unverified"])
+        return {"block": block, "total": sums["total"], "days_missing": days_missing, "held": sums["held_rows"] > 0,
+                "without_figures": sorted(b.code for b in branches if not period[b.id]["has_figures"])}
+
+    now_all, before_all = verified(current), verified(previous)
+    now_all["block"]["completeness"]["branches_without_figures"] = now_all["without_figures"]
+    before_all["block"]["completeness"]["branches_without_figures"] = before_all["without_figures"]
+    # Added up across branches, the change is only fair when every branch is whole on
+    # both sides; one missing file anywhere would read as the whole business falling.
+    whole = not (now_all["days_missing"] or before_all["days_missing"]
+                 or now_all["without_figures"] or before_all["without_figures"])
+    opened_since = any(periods.opened_within(b.opened_at, compare_start) for b in branches)
+    held = now_all["held"] or before_all["held"]
+    reason = NOT_OPEN if opened_since else DAYS_MISSING if not whole else HELD if held else None
+    return {
+        "current": now_all["block"],
+        "previous": before_all["block"],
+        "change": None if reason else _change(now_all["total"], before_all["total"]),
+        "change_withheld": reason,
+    }

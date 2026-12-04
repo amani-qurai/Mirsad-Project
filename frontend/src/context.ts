@@ -10,7 +10,7 @@ type Context = Record<string, string | number>;
 const BRANCHES = new Set(["branch", "from_name", "chosen"]);
 const RATES = new Set(["rate", "suggested_rate"]);
 const AMOUNTS = new Set(["total"]);
-const DATES = new Set(["date", "period_start", "period_end"]);
+const DATES = new Set(["date", "period_start", "period_end", "start", "end", "week"]);
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
 
 export function wordContext(context: Context, locale: Locale, branchNames: Map<string, string>): Context {
