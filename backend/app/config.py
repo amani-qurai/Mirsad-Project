@@ -34,3 +34,7 @@ SESSION_DAYS = 14
 SESSION_COOKIE = "mirsad_session"
 # Secure cookies: sent over HTTPS only. Off only for a local http setup, by environment.
 SECURE_COOKIES = os.environ.get("MIRSAD_INSECURE_COOKIES") != "1"
+
+# Lines shown at a time when a figure is opened to its rows (M-021). A week of one branch
+# is up to ~2,500 lines; the count and the sum always cover all of them, a page only shows.
+LINES_PAGE_SIZE = 100

@@ -33,9 +33,11 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import Engine
 
-from app.config import CLOSED_WEEKDAYS, TIME_ZONE
+from app.config import CLOSED_WEEKDAYS, LINES_PAGE_SIZE, TIME_ZONE
 from app.domain import periods
+from app.errors import Severity
 from app.repositories import aggregates as repo
+from app.repositories import reports as reports_repo
 
 ZERO = Decimal("0.00")
 MONEY = ("total", "outside_product", "held", "rejected")
@@ -226,4 +228,52 @@ def _all(branches: list[Any], current: dict[int, Any], previous: dict[int, Any],
         "previous": before_all["block"],
         "change": None if reason else _change(now_all["total"], before_all["total"]),
         "change_withheld": reason,
+    }
+
+
+# ── A figure, opened to its lines (M-021, D-037) ─────────────────────────────────────
+
+
+def figure_lines(engine: Engine, branch: str, start: dt.date, end: dt.date, part: str, page: int) -> dict[str, Any] | None:
+    """The lines behind one part of a branch's figure for a range: every one a person can
+    open, with its file, its line, the cells as they arrived, and why it is where it is.
+    The count and the sum cover every line, and equal the figure they open (AC-5)."""
+    with engine.connect() as conn:
+        branch_id = repo.branch_id(conn, branch)
+        if branch_id is None:
+            return None
+        summary, found = repo.lines(conn, branch_id, start, end, part, LINES_PAGE_SIZE, (page - 1) * LINES_PAGE_SIZE)
+        findings = repo.line_findings(conn, [r.raw_row_id for r in found])
+        whole = reports_repo.file_findings(conn, sorted({r.upload_id for r in found})) if found else []
+    # A line is often held for its file, not for itself: Qalqilya's VAT question is asked
+    # once of the file, and every line waits on it. That reason comes first on each line.
+    why: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    by_file: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    for w in whole:
+        if w.severity in (Severity.HELD.value, Severity.REJECTED.value):
+            by_file[w.upload_id].append({"code": w.code, "severity": w.severity, "whole_file": True})
+    for r in found:
+        why[r.raw_row_id].extend(by_file[r.upload_id])
+    for f in findings:
+        why[f.raw_row_id].append({"code": f.code, "severity": f.severity, "whole_file": False})
+    return {
+        "branch": branch,
+        "period": {"start": start.isoformat(), "end": end.isoformat()},
+        "part": part,
+        "rows": summary.rows,
+        "amount": str(summary.amount),
+        "rows_amount_unknown": summary.rows_amount_unknown,
+        "page": page,
+        "pages": max(1, -(-summary.rows // LINES_PAGE_SIZE)),
+        "lines": [
+            {
+                "upload_id": r.upload_id, "file_name": r.file_name, "line": r.line,
+                "header": r.header, "cells": r.cells,  # exactly as they arrived (NN-7)
+                "sale_date": r.sale_date.isoformat() if r.sale_date else None,
+                "amount": None if r.amount is None else str(r.amount),
+                "severity": r.severity, "in_total": r.in_total, "in_product": r.in_product,
+                "unverified": r.unverified, "findings": why[r.raw_row_id],
+            }
+            for r in found
+        ],
     }

@@ -106,7 +106,42 @@
       "allUnverified": "Not added in: {amount} hand-recorded at",
       "branchesWithoutFigures": "No figures from:",
       "branchesDaysMissing": "Days without a file at:"
-    }
+    },
+    "openLines": "Open the lines this figure came from"
+  },
+  "figure": {
+    "back": "All branches",
+    "parts": "Parts of this figure",
+    "part": {
+      "total": "Counted in the total",
+      "outside_product": "No product yet",
+      "held": "Held, waiting on an answer",
+      "rejected": "Rejected"
+    },
+    "summary": {
+      "total": "{count, plural, one {# line adds} other {# lines add}} up to {amount}: this branch's total for these days.",
+      "outside_product": "{count, plural, one {# line} other {# lines}}, worth {amount}, counted in the total but not yet in product figures.",
+      "held": "{count, plural, one {# line} other {# lines}}, worth {amount}, kept out of the total until a person answers.",
+      "rejected": "{count, plural, one {# line} other {# lines}}, worth {amount}, that could not be used, each with its reason."
+    },
+    "amountUnknown": "{count, plural, one {# of them has} other {# of them have}} no readable amount.",
+    "none": "No lines here for these days.",
+    "colWhere": "File and line",
+    "colDate": "Day",
+    "colAmount": "Amount",
+    "colWhy": "Why",
+    "colAsArrived": "The line as it arrived",
+    "lineNumber": "Line {line}",
+    "noDate": "No readable date",
+    "noAmount": "No readable amount",
+    "clean": "Nothing to note",
+    "pages": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {page} of {pages}",
+    "unknownAmount": "Amount unreadable",
+    "summaryNoAmount": "{count, plural, one {# line} other {# lines}} that could not be used, each with its reason. None has a readable amount, so there is no sum to give.",
+    "wholeFile": "(for the whole file)"
   },
   "report": {
     "title": "Weekly report",

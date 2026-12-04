@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addDays, allLines, branchLines, chosenRange, direction, isDay, latestStarted, presets, todayIn,
+  addDays, allLines, isPart, labelledCells, branchLines, chosenRange, direction, isDay, latestStarted, presets, todayIn,
   type AllBlock, type BranchBlock,
 } from "./aggregates";
 
@@ -29,7 +29,7 @@ describe("what a branch's figure is missing", () => {
 
   it("says the client's sentence: rows with no product, and what they are worth", () => {
     expect(branchLines(block({ outside_product: { rows: 34, amount: "2100.00" } }))).toEqual([
-      { key: "outsideProduct", tone: "muted", count: 34, amount: "2100.00" },
+      { key: "outsideProduct", tone: "muted", count: 34, amount: "2100.00", part: "outside_product" },
     ]);
   });
 
@@ -58,14 +58,14 @@ describe("rejected lines", () => {
   it("are counted once: those with an amount, and those without one", () => {
     const some = branchLines(block({ rejected: { rows: 3, amount: "8.00", rows_amount_unknown: 1, rows_date_unknown: 0 } }));
     expect(some).toEqual([
-      { key: "rejected", tone: "rejected", count: 2, amount: "8.00" },
-      { key: "rejectedAmountUnknown", tone: "rejected", count: 1 },
+      { key: "rejected", tone: "rejected", count: 2, amount: "8.00", part: "rejected" },
+      { key: "rejectedAmountUnknown", tone: "rejected", count: 1, part: "rejected" },
     ]);
   });
 
   it("never say they are worth nothing when their amount could not be read", () => {
     const none = branchLines(block({ rejected: { rows: 3, amount: "0.00", rows_amount_unknown: 3, rows_date_unknown: 0 } }));
-    expect(none).toEqual([{ key: "rejectedAmountUnknown", tone: "rejected", count: 3 }]);
+    expect(none).toEqual([{ key: "rejectedAmountUnknown", tone: "rejected", count: 3, part: "rejected" }]);
   });
 });
 
@@ -137,5 +137,21 @@ describe("the first range shown", () => {
   it("knows today on Hebron's calendar, not the computer's", () => {
     // 22:30 UTC on 1 November is half past midnight on 2 November in Hebron.
     expect(todayIn("Asia/Hebron", new Date("2026-11-01T22:30:00Z"))).toBe("2026-11-02");
+  });
+});
+
+describe("a figure opened to its lines", () => {
+  it("knows its four parts, and nothing else", () => {
+    expect(["total", "outside_product", "held", "rejected"].every(isPart)).toBe(true);
+    expect(isPart("everything")).toBe(false);
+  });
+
+  it("shows a line's cells beside the names its file gave them, empty ones left out", () => {
+    expect(labelledCells(["TXN_ID", "TRX_DATE", "NOTES"], ["1", "2026-11-14", null])).toEqual([
+      { name: "TXN_ID", value: "1" },
+      { name: "TRX_DATE", value: "2026-11-14" },
+    ]);
+    expect(labelledCells(["A"], ["x", "y"])).toEqual([{ name: "A", value: "x" }, { name: "#2", value: "y" }]);
+    expect(labelledCells(null, [5])).toEqual([{ name: "#1", value: "5" }]);
   });
 });

@@ -106,7 +106,42 @@
       "allUnverified": "غير مضاف: {amount} مسجّل يدويًا في",
       "branchesWithoutFigures": "لا أرقام من:",
       "branchesDaysMissing": "أيام بلا ملف في:"
-    }
+    },
+    "openLines": "افتح الأسطر التي جاء منها هذا الرقم"
+  },
+  "figure": {
+    "back": "كل الفروع",
+    "parts": "أجزاء هذا الرقم",
+    "part": {
+      "total": "محسوب في المجموع",
+      "outside_product": "بلا منتج بعد",
+      "held": "معلّق بانتظار قرار",
+      "rejected": "مرفوض"
+    },
+    "summary": {
+      "total": "{count, plural, zero {لا أسطر} one {سطر واحد} two {سطران} few {# أسطر} many {# سطرًا} other {# سطر}} مجموعها {amount}: مجموع هذا الفرع لهذه الأيام.",
+      "outside_product": "{count, plural, zero {لا أسطر} one {سطر واحد} two {سطران} few {# أسطر} many {# سطرًا} other {# سطر}} بقيمة {amount}، محسوبة في المجموع وليست بعد في أرقام المنتجات.",
+      "held": "{count, plural, zero {لا أسطر} one {سطر واحد} two {سطران} few {# أسطر} many {# سطرًا} other {# سطر}} بقيمة {amount}، خارج المجموع حتى يجيب شخص.",
+      "rejected": "{count, plural, zero {لا أسطر} one {سطر واحد} two {سطران} few {# أسطر} many {# سطرًا} other {# سطر}} بقيمة {amount}، تعذّر استخدامها، ولكل منها سببه."
+    },
+    "amountUnknown": "منها {count, plural, zero {لا أسطر} one {سطر واحد} two {سطران} few {# أسطر} many {# سطرًا} other {# سطر}} بلا مبلغ مقروء.",
+    "none": "لا أسطر هنا لهذه الأيام.",
+    "colWhere": "الملف والسطر",
+    "colDate": "اليوم",
+    "colAmount": "المبلغ",
+    "colWhy": "السبب",
+    "colAsArrived": "السطر كما وصل",
+    "lineNumber": "السطر {line}",
+    "noDate": "بلا تاريخ مقروء",
+    "noAmount": "بلا مبلغ مقروء",
+    "clean": "لا ملاحظات",
+    "pages": "الصفحات",
+    "previous": "السابقة",
+    "next": "التالية",
+    "pageOf": "صفحة {page} من {pages}",
+    "unknownAmount": "مبلغ غير مقروء",
+    "summaryNoAmount": "{count, plural, zero {لا أسطر} one {سطر واحد} two {سطران} few {# أسطر} many {# سطرًا} other {# سطر}} تعذّر استخدامها، ولكل منها سببه. لا مبلغ مقروء في أي منها، فلا مجموع يُعطى.",
+    "wholeFile": "(عن الملف كله)"
   },
   "report": {
     "title": "التقرير الأسبوعي",

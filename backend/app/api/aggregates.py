@@ -1,5 +1,8 @@
 """Branch figures for any date range (M-018, D-035). HTTP only.
 
+GET /aggregates/branches/{branch}/lines?start=&end=&part=&page=: the lines behind one part
+of a branch's figure (M-021): what is counted, or each thing missing from it.
+
 GET /aggregates/branches?start=&end=: every branch's total for the range, ranked, each
 with its completeness block and its change against the comparison period. The comparison
 is the same number of days just before, unless compare_start and compare_end name one.
@@ -8,9 +11,9 @@ is the same number of days just before, unless compare_start and compare_end nam
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from app.api.auth import Reader
 from app.db import engine
@@ -36,3 +39,19 @@ def branch_figures(
                               {"start": compare_start.isoformat(), "end": compare_end.isoformat()})
         compare = (compare_start, compare_end)
     return aggregates.branch_figures(engine(), start, end, compare)
+
+
+Part = Literal["total", "outside_product", "held", "rejected"]
+
+
+@router.get("/branches/{branch}/lines")
+def figure_lines(
+    branch: str, start: dt.date, end: dt.date, _: Reader,
+    part: Part = "total", page: int = Query(1, ge=1),
+) -> dict[str, Any]:
+    if start > end:
+        raise MirsadError(ErrorCode.RANGE_INVALID, {"start": start.isoformat(), "end": end.isoformat()})
+    found = aggregates.figure_lines(engine(), branch, start, end, part, page)
+    if found is None:
+        raise MirsadError(ErrorCode.BRANCH_NOT_FOUND, {"branch": branch})
+    return found

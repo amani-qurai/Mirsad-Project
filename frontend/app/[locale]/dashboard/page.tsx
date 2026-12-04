@@ -17,7 +17,7 @@ type Props = {
   searchParams: Promise<{ start?: string; end?: string }>;
 };
 type T = Awaited<ReturnType<typeof getTranslations>>;
-type Ctx = { locale: Locale; t: T; names: Map<string, string> };
+type Ctx = { locale: Locale; t: T; names: Map<string, string>; range: { start: string; end: string } };
 
 // How many of a range's missing days are named; the rest are counted (a quarter can miss many).
 const DAYS_NAMED = 7;
@@ -36,7 +36,7 @@ export default async function Dashboard({ params, searchParams }: Props) {
   const names = new Map((branches.ok ? branches.data : []).map((b) => [b.code, b.name]));
   const latest = weeks.ok ? latestStarted(weeks.data.weeks.map((w) => w.start), todayIn(MARKET.timeZone)) : null;
   const range = chosenRange(asked, latest);
-  const ctx: Ctx = { locale, t, names };
+  const ctx: Ctx = { locale, t, names, range: range ?? { start: "", end: "" } };
 
   if (range === null) {
     return (
@@ -153,8 +153,10 @@ function Board({ figures, ctx }: { figures: Figures; ctx: Ctx }) {
 }
 
 function BranchCard({ figure, top, ctx }: { figure: BranchFigure; top: number; ctx: Ctx }) {
-  const { locale, t, names } = ctx;
+  const { locale, t, names, range } = ctx;
   const lines = branchLines(figure.current);
+  // Every figure opens to the lines it came from (M-021, AC-5).
+  const open = { pathname: `/dashboard/${figure.branch}`, query: { ...range, part: "total" } };
   const tone = figure.not_ranked ?? "ranked";
   // The bar only for a ranked figure: a bar beside an incomplete one would be read as its size.
   const share = figure.rank !== null && top > 0 ? Math.max(0, Number(figure.current.total) / top) : null;
@@ -168,8 +170,12 @@ function BranchCard({ figure, top, ctx }: { figure: BranchFigure; top: number; c
         ) : (
           <span className={`badge ${tone === "no_figures" ? "rejected" : tone}`}>{t(`notRanked.${tone}`)}</span>
         )}
-        <strong>{names.get(figure.branch) ?? figure.branch}</strong>
-        <span className="amount">{formatCurrency(locale, figure.current.total)}</span>
+        <strong>
+          <Link href={open}>{names.get(figure.branch) ?? figure.branch}</Link>
+        </strong>
+        <Link href={open} className="amount" title={t("openLines")}>
+          {formatCurrency(locale, figure.current.total)}
+        </Link>
       </div>
       {share !== null && (
         <div className="bar" aria-hidden="true">
@@ -177,7 +183,7 @@ function BranchCard({ figure, top, ctx }: { figure: BranchFigure; top: number; c
         </div>
       )}
       <ChangeLine change={figure.change} withheld={figure.change_withheld} previous={figure.previous.total} ctx={ctx} />
-      {lines.length > 0 ? <Lines lines={lines} ctx={ctx} /> : <p className="whole">{t("whole")}</p>}
+      {lines.length > 0 ? <Lines lines={lines} ctx={ctx} branch={figure.branch} /> : <p className="whole">{t("whole")}</p>}
     </li>
   );
 }
@@ -204,8 +210,8 @@ function ChangeLine({ change, withheld, previous, ctx }: {
   );
 }
 
-function Lines({ lines, ctx }: { lines: Line[]; ctx: Ctx }) {
-  const { locale, t, names } = ctx;
+function Lines({ lines, ctx, branch }: { lines: Line[]; ctx: Ctx; branch?: string }) {
+  const { locale, t, names, range } = ctx;
   return (
     <ul className="lines">
       {lines.map((line) => {
@@ -213,10 +219,19 @@ function Lines({ lines, ctx }: { lines: Line[]; ctx: Ctx }) {
         const more = (line.dates?.length ?? 0) - (named?.length ?? 0);
         return (
           <li key={line.key} className={line.tone}>
-            {t(`lines.${line.key}`, {
-              count: line.count ?? 0,
-              amount: line.amount ? formatCurrency(locale, line.amount) : "",
-            })}
+            {branch && line.part ? (
+              <Link href={{ pathname: `/dashboard/${branch}`, query: { ...range, part: line.part } }}>
+                {t(`lines.${line.key}`, {
+                  count: line.count ?? 0,
+                  amount: line.amount ? formatCurrency(locale, line.amount) : "",
+                })}
+              </Link>
+            ) : (
+              t(`lines.${line.key}`, {
+                count: line.count ?? 0,
+                amount: line.amount ? formatCurrency(locale, line.amount) : "",
+              })
+            )}
             {named && named.length > 0 && (
               <>
                 {" "}
