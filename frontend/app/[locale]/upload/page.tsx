@@ -12,7 +12,9 @@ export default async function UploadPage({ params }: { params: Promise<{ locale:
   const branches = await apiGet<Branch[]>("/branches");
   return (
     <main className="page narrow-wide">
-      <h1>{t("title")}</h1>
+      <div className="page-head">
+        <h1>{t("title")}</h1>
+      </div>
       {user.role !== "resolver" ? (
         <p className="card">{errors("AUTH_FORBIDDEN")}</p>
       ) : (

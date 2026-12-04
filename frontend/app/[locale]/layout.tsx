@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { currentUser } from "../../src/api/server";
 import { LocaleSwitch } from "../../src/components/LocaleSwitch";
 import { SignOutButton } from "../../src/components/SignOutButton";
+import { plex } from "../../src/fonts";
 import { Link } from "../../src/i18n/navigation";
 import { routing } from "../../src/i18n/routing";
 import { HTML_LANG, dirFor, localeOf } from "../../src/locale";
@@ -35,23 +36,28 @@ export default async function LocaleLayout({ children, params }: Props) {
   const nav = await getTranslations("nav");
   const user = await currentUser();
   return (
-    <html lang={HTML_LANG[app]} dir={dirFor(app)}>
+    <html lang={HTML_LANG[app]} dir={dirFor(app)} className={plex.variable}>
       <body>
         <NextIntlClientProvider>
           <header className="topbar">
             <Link href="/" className="brand">
+              <span className="brand-mark" aria-hidden="true" />
               {t("name")}
             </Link>
             {user && (
               <nav className="nav" aria-label={nav("label")}>
+                <Link href="/report">{nav("report")}</Link>
                 {user.role === "resolver" && <Link href="/upload">{nav("upload")}</Link>}
               </nav>
             )}
             <div className="topbar-end">
               {user && (
                 <span className="who">
+                  <span className="avatar" aria-hidden="true">
+                    {Array.from(user.display_name)[0]}
+                  </span>
                   <bdi>{user.display_name}</bdi>
-                  <span className="muted"> · {account(`roles.${user.role}`)}</span>
+                  <span className="muted">{account(`roles.${user.role}`)}</span>
                 </span>
               )}
               {user && <SignOutButton />}
