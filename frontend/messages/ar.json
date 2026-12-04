@@ -105,7 +105,8 @@
       "notYet": "{count, plural, zero {لا أيام عمل} one {يوم عمل واحد} two {يوما عمل} few {# أيام عمل} many {# يوم عمل} other {# يوم عمل}} لم يأتِ بعد.",
       "allUnverified": "غير مضاف: {amount} مسجّل يدويًا في",
       "branchesWithoutFigures": "لا أرقام من:",
-      "branchesDaysMissing": "أيام بلا ملف في:"
+      "branchesDaysMissing": "أيام بلا ملف في:",
+      "closed": "مغلق بسبب {name}، {count, plural, zero {لا أيام عمل} one {يوم عمل واحد} two {يومَي عمل} few {# أيام عمل} many {# يوم عمل} other {# يوم عمل}}، لا تُحسب ناقصة:"
     },
     "openLines": "افتح الأسطر التي جاء منها هذا الرقم"
   },

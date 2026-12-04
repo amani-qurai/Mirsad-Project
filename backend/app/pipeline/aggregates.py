@@ -84,7 +84,7 @@ def _block(sums: dict[str, Any], unverified: dict[str, Any], days: dict[str, Any
 
 
 def _period(engine_rows: list[Any], engine_files: list[Any], branches: list[Any], schedules: dict[int, Any],
-            start: dt.date, end: dt.date, now: dt.date) -> dict[int, dict[str, Any]]:
+            closures: dict[int | None, Any], start: dt.date, end: dt.date, now: dt.date) -> dict[int, dict[str, Any]]:
     """One period, every branch: its block, and the facts the comparison needs."""
     sums: dict[int, dict[str, Any]] = defaultdict(_empty)
     hand: dict[int, dict[str, Any]] = defaultdict(_empty)
@@ -105,9 +105,11 @@ def _period(engine_rows: list[Any], engine_files: list[Any], branches: list[Any]
         unusable = [f for f in own if f.status == "read" and f.unusable]
         usable = [f for f in own if f.status == "read" and not f.unusable] + [f for f in copies if f.status == "read"]
         hours = schedules.get(b.id)
-        trading = periods.trading_days(start, min(end, now), CLOSED_WEEKDAYS, b.opened_at, b.closed_at, hours)
+        shut = [*closures.get(None, []), *closures.get(b.id, [])]
+        trading = periods.trading_days(start, min(end, now), CLOSED_WEEKDAYS, b.opened_at, b.closed_at, hours, shut)
         not_yet = periods.trading_days(max(start, now + periods.DAY), end, CLOSED_WEEKDAYS, b.opened_at, b.closed_at,
-                                       hours) if end > now else []
+                                       hours, shut) if end > now else []
+        closed = periods.closed_days(start, end, CLOSED_WEEKDAYS, shut, hours)
         missing = periods.uncovered(trading, [(f.first, f.last) for f in usable])
         days = {
             "trading": len(trading), "without_figures": [d.isoformat() for d in missing], "not_yet": len(not_yet),
@@ -116,6 +118,9 @@ def _period(engine_rows: list[Any], engine_files: list[Any], branches: list[Any]
             "hours": str(periods.scheduled_hours(trading, hours, STANDARD_DAY_HOURS)),
             "standard_hours": str(STANDARD_DAY_HOURS * len(trading)),
             "hours_known": bool(hours),
+            # Days it would have traded, shut by a holiday or closure on record (M-032):
+            # not missing, and named, so a fall over them is not read as the branch's.
+            "closed": [{"day": d.isoformat(), "kind": c.kind, "name": c.name} for d, c in closed],
         }
         files = {"files_unread": len(unread), "files_unusable": len(unusable),
                  "files_without_returns": sum(1 for f in own if f.no_returns)}
@@ -169,11 +174,11 @@ def branch_figures(engine: Engine, start: dt.date, end: dt.date,
     now = now or today()
     with engine.connect() as conn:
         branches = repo.branches(conn)
-        schedules = repo.schedules(conn)
-        current = _period(repo.rows(conn, start, end), repo.files(conn, start, end), branches, schedules,
+        schedules, closures = repo.schedules(conn), repo.closures(conn)
+        current = _period(repo.rows(conn, start, end), repo.files(conn, start, end), branches, schedules, closures,
                           start, end, now)
         previous = _period(repo.rows(conn, compare_start, compare_end), repo.files(conn, compare_start, compare_end),
-                           branches, schedules, compare_start, compare_end, now)
+                           branches, schedules, closures, compare_start, compare_end, now)
 
     listed = []
     for b in branches:

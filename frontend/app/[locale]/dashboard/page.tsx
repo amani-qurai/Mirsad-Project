@@ -218,18 +218,20 @@ function Lines({ lines, ctx, branch }: { lines: Line[]; ctx: Ctx; branch?: strin
         const named = line.dates?.slice(0, DAYS_NAMED).map((d) => formatDate(locale, d));
         const more = (line.dates?.length ?? 0) - (named?.length ?? 0);
         return (
-          <li key={line.key} className={line.tone}>
+          <li key={`${line.key}-${line.name ?? ""}`} className={line.tone}>
             {branch && line.part ? (
               <Link href={{ pathname: `/dashboard/${branch}`, query: { ...range, part: line.part } }}>
                 {t(`lines.${line.key}`, {
                   count: line.count ?? 0,
                   amount: line.amount ? formatCurrency(locale, line.amount) : "",
+                  name: line.name ?? "",
                 })}
               </Link>
             ) : (
               t(`lines.${line.key}`, {
                 count: line.count ?? 0,
                 amount: line.amount ? formatCurrency(locale, line.amount) : "",
+                  name: line.name ?? "",
               })
             )}
             {named && named.length > 0 && (

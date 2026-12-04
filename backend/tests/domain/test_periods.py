@@ -96,3 +96,28 @@ def test_a_weekday_a_branch_does_not_open_is_not_a_trading_day() -> None:
 def test_unknown_hours_are_never_a_shortfall() -> None:
     days = periods.trading_days(SATURDAY, d(2026, 11, 20), CLOSED_WEEKDAYS)
     assert len(days) == 6 and periods.scheduled_hours(days, None, Decimal(11)) == Decimal(66)
+
+
+# ── Holidays and closures (M-032, D-039) ─────────────────────────────────────────
+
+CHRISTMAS = periods.Closed(d(2026, 12, 24), d(2026, 12, 26), "holiday", "عيد الميلاد", every_year=True)
+
+
+def test_a_holiday_is_not_a_trading_day() -> None:
+    days = periods.trading_days(d(2026, 12, 19), d(2026, 12, 31), CLOSED_WEEKDAYS, closures=[CHRISTMAS])
+    assert d(2026, 12, 24) not in days and d(2026, 12, 26) not in days
+    assert d(2026, 12, 23) in days and d(2026, 12, 27) in days
+
+
+def test_a_yearly_holiday_comes_back_every_year() -> None:
+    assert CHRISTMAS.covers(d(2027, 12, 25)) and CHRISTMAS.covers(d(2025, 12, 24))
+    assert not CHRISTMAS.covers(d(2027, 12, 27))
+    once = periods.Closed(d(2026, 10, 5), d(2026, 10, 15), "closure", "إغلاق الطرق")
+    assert once.covers(d(2026, 10, 9)) and not once.covers(d(2027, 10, 9))
+
+
+def test_the_closed_days_are_named_with_why() -> None:
+    shut = periods.closed_days(d(2026, 12, 19), d(2026, 12, 31), CLOSED_WEEKDAYS, [CHRISTMAS])
+    # 24 and 26 December 2026 are Thursday and Saturday; the 25th is a Friday, closed anyway.
+    assert [day for day, _ in shut] == [d(2026, 12, 24), d(2026, 12, 26)]
+    assert shut[0][1].name == "عيد الميلاد"

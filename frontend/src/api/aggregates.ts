@@ -26,6 +26,8 @@ export type BranchBlock = {
       hours: string;
       standard_hours: string;
       hours_known: boolean;
+      /** Days a holiday or closure on record shut the branch (M-032): not missing. */
+      closed: { day: string; kind: "holiday" | "closure"; name: string }[];
     };
   };
   unverified: { rows: number; total: string };
@@ -65,6 +67,8 @@ export type Line = {
   amount?: string;
   dates?: string[];
   branches?: string[];
+  /** A holiday's or closure's name, as a person wrote it. */
+  name?: string;
   /** The part of the figure these lines open to (M-021), when they are lines at all. */
   part?: Part;
 };
@@ -129,6 +133,11 @@ export function branchLines(block: BranchBlock): Line[] {
     lines.push({ key: "daysMissing", tone: "held", count: c.days.without_figures.length, dates: c.days.without_figures });
   }
   lines.push(...shared(c));
+  // Closed by a holiday or closure on record: said, so a fall over those days is not read
+  // as the branch's (M-032). One line per holiday, with its days.
+  const byName = new Map<string, string[]>();
+  for (const closed of c.days.closed ?? []) byName.set(closed.name, [...(byName.get(closed.name) ?? []), closed.day]);
+  for (const [name, dates] of byName) lines.push({ key: "closed", tone: "muted", count: dates.length, name, dates });
   if (c.days.not_yet > 0) lines.push({ key: "notYet", tone: "muted", count: c.days.not_yet });
   return lines;
 }

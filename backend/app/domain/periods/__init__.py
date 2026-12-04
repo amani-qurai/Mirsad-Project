@@ -43,6 +43,32 @@ def hours_on(day: dt.date, schedule: Sequence[Opening]) -> Decimal:
     return sum((o.hours for o in schedule if o.applies(day)), Decimal(0))
 
 
+@dataclass(frozen=True)
+class Closed:
+    """Days a branch did not trade (M-032): a holiday or a closure, with its name. A
+    yearly one repeats on the same dates every year."""
+
+    starts_on: dt.date
+    ends_on: dt.date
+    kind: str
+    name: str
+    every_year: bool = False
+
+    def covers(self, day: dt.date) -> bool:
+        if not self.every_year:
+            return self.starts_on <= day <= self.ends_on
+        try:
+            first, last = self.starts_on.replace(year=day.year), self.ends_on.replace(year=day.year)
+        except ValueError:  # 29 February in a year without one
+            return False
+        return first <= day <= last
+
+
+def closed_on(day: dt.date, closures: Sequence[Closed]) -> Closed | None:
+    """The holiday or closure that kept the branch shut on a day, if any."""
+    return next((c for c in closures if c.covers(day)), None)
+
+
 def previous_period(start: dt.date, end: dt.date) -> tuple[dt.date, dt.date]:
     """The same number of days, ending the day before ``start``."""
     length = (end - start).days + 1
@@ -53,23 +79,40 @@ def trading_days(
     start: dt.date, end: dt.date, closed_weekdays: Iterable[int],
     opened: dt.date | None = None, closed: dt.date | None = None,
     schedule: Sequence[Opening] | None = None,
+    closures: Sequence[Closed] = (),
 ) -> list[dt.date]:
     """The days in the range the branch was open for trade: not a weekday every branch
     closes (Friday), not before it opened, not after it closed, and, given its schedule,
     a day it has hours on (M-030). Without a schedule every other weekday counts: a branch
     whose hours are not known is never made to look as if it had nothing to trade.
-    Holidays (M-032) and closures (M-031) are not known yet; until they are, such a day
-    counts as a trading day, so a closure shows as a day with no figures rather than
-    disappearing."""
+    A holiday or closure on record (M-032) is not a trading day either; one not on record
+    still counts, so it shows as a day with no figures rather than disappearing."""
     shut = set(closed_weekdays)
     first = max(start, opened) if opened else start
     last = min(end, closed) if closed else end
     days, day = [], first
     while day <= last:
-        if day.weekday() not in shut and (not schedule or hours_on(day, schedule) > 0):
+        if (day.weekday() not in shut and (not schedule or hours_on(day, schedule) > 0)
+                and closed_on(day, closures) is None):
             days.append(day)
         day += DAY
     return days
+
+
+def closed_days(
+    start: dt.date, end: dt.date, closed_weekdays: Iterable[int], closures: Sequence[Closed],
+    schedule: Sequence[Opening] | None = None,
+) -> list[tuple[dt.date, Closed]]:
+    """The days in the range a branch would have traded, but a holiday or closure shut it:
+    each with why, so a figure can say "three days closed for Eid" rather than nothing."""
+    shut = set(closed_weekdays)
+    found, day = [], start
+    while day <= end:
+        why = closed_on(day, closures)
+        if why and day.weekday() not in shut and (not schedule or hours_on(day, schedule) > 0):
+            found.append((day, why))
+        day += DAY
+    return found
 
 
 def scheduled_hours(days: Iterable[dt.date], schedule: Sequence[Opening] | None, standard_day: Decimal) -> Decimal:

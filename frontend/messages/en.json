@@ -105,7 +105,8 @@
       "notYet": "{count, plural, one {# trading day is} other {# trading days are}} still to come.",
       "allUnverified": "Not added in: {amount} hand-recorded at",
       "branchesWithoutFigures": "No figures from:",
-      "branchesDaysMissing": "Days without a file at:"
+      "branchesDaysMissing": "Days without a file at:",
+      "closed": "Closed for {name}, {count, plural, one {# trading day} other {# trading days}}, not counted as missing:"
     },
     "openLines": "Open the lines this figure came from"
   },
