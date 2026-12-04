@@ -20,10 +20,14 @@ export async function apiGet<T>(path: string): Promise<Result<T>> {
   }
 }
 
-/** Who is signed in, or null. */
+/** Who is signed in, or null when nobody is. An API that cannot be reached is not "signed
+ * out": that throws, and the page says something failed on our side (app/[locale]/error.tsx),
+ * rather than sending Rania to sign in again for a fault that is not hers. */
 export async function currentUser(): Promise<User | null> {
   const found = await apiGet<User>("/auth/me");
-  return found.ok ? found.data : null;
+  if (found.ok) return found.data;
+  if (found.status === 401) return null;
+  throw new Error(`auth/me failed: ${found.error.code}`);
 }
 
 /** The signed-in user; anyone else is sent to the sign-in page. */

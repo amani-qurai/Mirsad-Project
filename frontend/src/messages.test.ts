@@ -4,8 +4,9 @@ import ar from "../messages/ar.json";
 import en from "../messages/en.json";
 import { INTL_TAG, type Locale } from "./locale";
 
-// intl-messageformat AST element types: 1 argument, 2 number, 3 date, 4 time, 5 select, 6 plural.
-type Element = { type: number; value?: string; options?: Record<string, { value: Element[] }> };
+// intl-messageformat AST element types: 1 argument, 2 number, 3 date, 4 time, 5 select, 6 plural,
+// 8 tag (a rich-text tag such as <iso>, which isolates a name's direction).
+type Element = { type: number; value?: string; options?: Record<string, { value: Element[] }>; children?: Element[] };
 
 function flatten(obj: object, prefix = ""): Record<string, string> {
   const out: Record<string, string> = {};
@@ -29,7 +30,9 @@ function samples(elements: Element[], values: Record<string, unknown> = {}): Rec
     if (el.type === 1 || el.type === 2 || el.type === 6) values[el.value!] = 1250;
     if (el.type === 3 || el.type === 4) values[el.value!] = new Date("2026-12-05T10:00:00Z");
     if (el.type === 5) values[el.value!] = Object.keys(el.options!)[0];
+    if (el.type === 8) values[el.value!] = (chunks: unknown[]) => chunks.join("");
     for (const option of Object.values(el.options ?? {})) samples(option.value, values);
+    if (el.children) samples(el.children, values);
   }
   return values;
 }
@@ -45,7 +48,8 @@ function plurals(elements: Element[], found: Element[] = []): Element[] {
 describe.each(["ar", "en"] as const)("%s messages", (locale) => {
   it.each(Object.entries(CATALOGUES[locale]))("%s parses and renders with Western digits", (_key, message) => {
     const format = new IntlMessageFormat(message, INTL_TAG[locale]);
-    const text = String(format.format(samples(format.getAst() as Element[])));
+    const rendered = format.format(samples(format.getAst() as Element[]));
+    const text = Array.isArray(rendered) ? rendered.join("") : String(rendered);
     expect(text).not.toMatch(ARABIC_INDIC);
   });
 });

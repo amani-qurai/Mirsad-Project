@@ -60,6 +60,8 @@ def test_one_answer_settles_every_row_with_that_spelling(asked: TestClient) -> N
     [record] = asked.get("/resolutions").json()
     assert record["id"] == result["resolution"] and record["decided_by"] == "rania"
     assert record["rows_settled"] == 2 and record["reversed_at"] is None and record["decided_at"]
+    assert record["product_name"] and record["file_name"] is None  # named, for the screen (M-015)
+    assert record["decided_by_name"] == "رانيا" and record["reversed_by_name"] is None
 
 
 def test_the_answer_carries_to_later_uploads(asked: TestClient) -> None:

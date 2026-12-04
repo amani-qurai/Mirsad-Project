@@ -6,7 +6,8 @@
   "nav": {
     "label": "Main",
     "upload": "Upload files",
-    "report": "Weekly report"
+    "report": "Weekly report",
+    "questions": "Questions"
   },
   "home": {
     "title": "Branch reports"
@@ -62,7 +63,7 @@
     "rejected": "Rejected",
     "outsideProducts": "In the totals, not yet in product figures",
     "lines": "{count, plural, one {# line} other {# lines}}",
-    "missingBranches": "Sent nothing this week: {branches}.",
+    "missingBranches": "Sent nothing this week:",
     "allBranchesSent": "Every branch sent a file this week.",
     "openFirst": "Files, in the order to open them",
     "needLook": "{count, plural, one {# line needs a look} other {# lines need a look}}",
@@ -90,6 +91,59 @@
       "rejected": "Rejected"
     },
     "linesHeader": "Lines"
+  },
+  "questions": {
+    "title": "Questions waiting on a decision",
+    "fileQuestions": "Questions about files",
+    "productQuestions": "Product questions",
+    "productLines": "Lines waiting on product answers",
+    "none": "Nothing is waiting on a decision.",
+    "filesTitle": "Files waiting on a decision",
+    "filesHint": "These hold money out of the branch totals, so they come first.",
+    "productsTitle": "Is it the same product?",
+    "productsHint": "Until answered, these lines count in the branch totals but not in product figures. One answer settles every line with that spelling, now and in later weeks.",
+    "vatQuestion": "{branch} records its amounts before VAT. These files are waiting on one answer for the branch:",
+    "vatHint": "The answer applies to these files and to the branch's later files. It can be taken back.",
+    "vatRate": "VAT rate (%)",
+    "vatAnswer": "Add VAT to {branch}'s files",
+    "dateQuestion": "In {file}, dates are written {current}; this branch's earlier files wrote them {previous}.",
+    "dateHint": "Until you confirm it, the file's lines are held out of the branch total.",
+    "dateAnswer": "Yes, the new format is right",
+    "notAnswerable": "This cannot be answered on screen yet. It is listed here so it is not lost.",
+    "productQuestion": "Is «<iso>{spelling}</iso>» the same product as «<iso>{name}</iso>»?",
+    "productNoCandidate": "«<iso>{spelling}</iso>» did not match a product we know.",
+    "code": "Product code",
+    "writtenAs": "Written as",
+    "branches": "Branches",
+    "lines": "Lines",
+    "amount": "In the branch totals",
+    "yesSame": "Yes, it is «<iso>{name}</iso>»",
+    "newProduct": "No, it is a different product",
+    "working": "Saving…",
+    "answersTitle": "Answers on record",
+    "noAnswers": "No answers yet.",
+    "colAnswer": "Answer",
+    "colBy": "Decided by",
+    "colSettled": "Settled",
+    "colState": "State",
+    "answerProduct": "«<iso>{spelling}</iso>» is «<iso>{name}</iso>»",
+    "answerNewProduct": "«<iso>{spelling}</iso>» is a new product",
+    "answerVat": "Add VAT at {rate} to {branch}",
+    "answerDate": "The new date format of <iso>{file}</iso> is right",
+    "filesCount": "{count, plural, one {# file} other {# files}}",
+    "inForce": "In force",
+    "reversedBy": "Taken back by {name}, {date}",
+    "reverse": "Take back",
+    "reverseConfirm": "Take this answer back? What it settled will wait on a decision again.",
+    "reverseYes": "Yes, take it back",
+    "cancel": "Cancel",
+    "order": {
+      "DMY": "day/month/year",
+      "MDY": "month/day/year",
+      "YMD": "year-month-day",
+      "TEXT": "written out in words"
+    },
+    "jump": "On this page"
   },
   "reasons": {
     "FILE_FORMAT_UNSUPPORTED": "Not a format we read",
@@ -183,5 +237,8 @@
     "AUTH_INVALID": "The username or password is not right.",
     "AUTH_FORBIDDEN": "Your account can view this but not change it. Uploading files and answering questions is Rania's role.",
     "INTERNAL_ERROR": "Something went wrong on our side and nothing was changed. Try again; if it happens again, tell us what you were doing."
+  },
+  "common": {
+    "tryAgain": "Try again"
   }
 }

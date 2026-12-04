@@ -66,3 +66,10 @@ export function formatList(locale: Locale, items: string[]): string {
   }
   return formatter.format(items);
 }
+
+/** The same list as parts, so each name can be isolated (<bdi>): Arabic branch names in an
+ * English sentence otherwise reorder the commas around them. */
+export function formatListParts(locale: Locale, items: string[]): { type: "element" | "literal"; value: string }[] {
+  formatList(locale, []); // builds and caches the formatter
+  return (cache.get(`l|${locale}`) as Intl.ListFormat).formatToParts(items);
+}

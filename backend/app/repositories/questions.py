@@ -11,9 +11,10 @@ from collections import defaultdict
 from typing import Any
 
 from sqlalchemy import Connection, and_, func, insert, or_, select, update
+from sqlalchemy.orm import aliased
 
 from app.errors import SEVERITY, ErrorCode, Severity, worst
-from app.models import Branch, Finding, RawRow, Resolution, RowResult, Upload
+from app.models import Branch, Finding, Product, RawRow, Resolution, RowResult, Upload, User
 
 PRODUCT_CODES = (ErrorCode.PRODUCT_MATCH_UNCONFIRMED.value, ErrorCode.PRODUCT_NAME_CONFLICT.value)
 # Held file questions a person can answer now (M-016, D-028). The rest wait, listed.
@@ -198,21 +199,32 @@ def record_reversal(conn: Connection, resolution_id: int, by: str) -> None:
 
 def answers(conn: Connection) -> list[dict[str, Any]]:
     held = Finding.severity == Severity.HELD.value
+    decider, reverser = aliased(User), aliased(User)
     rows = conn.execute(
-        select(*Resolution.__table__.c, Branch.code.label("branch"),
+        select(*Resolution.__table__.c, Branch.code.label("branch"), Product.name.label("product_name"),
+               Upload.file_name.label("file_name"), decider.display_name.label("decided_by_name"),
+               reverser.display_name.label("reversed_by_name"),
                func.count(Finding.id).filter(held, Finding.raw_row_id.is_not(None)).label("rows_settled"),
                func.count(Finding.id).filter(held, Finding.raw_row_id.is_(None)).label("files_settled"))
         .outerjoin(Finding, Finding.resolution_id == Resolution.id)
         .outerjoin(Branch, Branch.id == Resolution.branch_id)
-        .group_by(Resolution.id, Branch.code).order_by(Resolution.id.desc())
+        # The product and file by name, so the record reads without a second lookup (M-015).
+        .outerjoin(Product, Product.id == Resolution.product_id)
+        .outerjoin(Upload, Upload.id == Resolution.upload_id)
+        .outerjoin(decider, decider.username == Resolution.decided_by)
+        .outerjoin(reverser, reverser.username == Resolution.reversed_by)
+        .group_by(Resolution.id, Branch.code, Product.name, Upload.file_name, decider.display_name,
+                  reverser.display_name).order_by(Resolution.id.desc())
     ).all()
     iso = lambda v: v.isoformat() if v else None  # noqa: E731
     return [
         {"id": r.id, "kind": r.kind, "spelling": r.spelling, "product_code": r.product_code,
-         "product_id": r.product_id, "created_product": r.created_product, "branch": r.branch,
+         "product_id": r.product_id, "product_name": r.product_name, "created_product": r.created_product,
+         "branch": r.branch, "file_name": r.file_name,
          "vat_rate": str(r.vat_rate) if r.vat_rate is not None else None, "upload_id": r.upload_id,
-         "date_order": r.date_order, "decided_by": r.decided_by, "decided_at": iso(r.decided_at),
-         "reversed_by": r.reversed_by, "reversed_at": iso(r.reversed_at),
+         "date_order": r.date_order, "decided_by": r.decided_by, "decided_by_name": r.decided_by_name,
+         "decided_at": iso(r.decided_at), "reversed_by": r.reversed_by, "reversed_by_name": r.reversed_by_name,
+         "reversed_at": iso(r.reversed_at),
          "rows_settled": r.rows_settled, "files_settled": r.files_settled}
         for r in rows
     ]
