@@ -61,6 +61,7 @@ NAMING = {
 SEVERITIES = ("warning", "held", "rejected")  # app.errors.Severity
 RETURN_CONVENTIONS = ("negative", "rtn_note")  # D-020
 VAT_BASES = ("included", "excluded_held", "excluded_add_vat")  # D-021
+RESOLUTION_KINDS = ("product", "vat", "date_format")  # D-027, D-028
 FORMATS = ("xlsx", "csv", "docx")  # app.pipeline.readers.table.Format
 UPLOAD_STATUSES = ("received", "processing", "read", "failed")  # D-026
 DATE_ORDERS = ("DMY", "MDY", "YMD", "TEXT")  # app.domain.dates.Order
@@ -308,15 +309,37 @@ class Resolution(Base):
         CheckConstraint("(reversed_at IS NULL) = (reversed_by IS NULL)", name="reversal_complete"),
         CheckConstraint("reversed_by IS NULL OR length(btrim(reversed_by)) > 0", name="reversed_by"),
         CheckConstraint("reversed_at IS NULL OR reversed_at >= decided_at", name="reversed_after_decided"),
+        CheckConstraint(_one_of("kind", RESOLUTION_KINDS), name="kind"),
+        CheckConstraint(
+            "(kind = 'product' AND spelling IS NOT NULL AND product_id IS NOT NULL"
+            " AND branch_id IS NULL AND upload_id IS NULL AND vat_rate IS NULL AND date_order IS NULL)"
+            " OR (kind = 'vat' AND branch_id IS NOT NULL AND vat_rate IS NOT NULL"
+            " AND spelling IS NULL AND product_code IS NULL AND product_id IS NULL AND NOT created_product"
+            " AND upload_id IS NULL AND date_order IS NULL)"
+            " OR (kind = 'date_format' AND upload_id IS NOT NULL"
+            " AND spelling IS NULL AND product_code IS NULL AND product_id IS NULL AND NOT created_product"
+            " AND branch_id IS NULL AND vat_rate IS NULL)",
+            name="kind_columns",
+        ),
+        CheckConstraint("vat_rate IS NULL OR (vat_rate > 0 AND vat_rate < 1)", name="vat_rate_fraction"),
+        CheckConstraint("date_order IS NULL OR date_order IN ('DMY', 'MDY', 'YMD', 'TEXT')", name="date_order"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    # The question: this spelling (and, for a name/code conflict, with this code) …
-    spelling: Mapped[str] = mapped_column(Text)
+    # What was asked: a product, a branch's VAT, or a file's date format (M-016, D-028).
+    kind: Mapped[str] = mapped_column(Text, server_default=text("'product'"))
+    # product: this spelling (and, for a name/code conflict, with this code) …
+    spelling: Mapped[str | None] = mapped_column(Text)
     product_code: Mapped[str | None] = mapped_column(Text)
     # … is this product. created_product: the answer was "a product we did not have".
-    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"))
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"))
     created_product: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    # vat: add this rate to this branch's pre-VAT amounts.
+    branch_id: Mapped[int | None] = mapped_column(ForeignKey("branches.id", ondelete="RESTRICT"))
+    vat_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 4))
+    # date_format: this file's way of writing dates (as read) is right.
+    upload_id: Mapped[int | None] = mapped_column(ForeignKey("uploads.id", ondelete="RESTRICT"))
+    date_order: Mapped[str | None] = mapped_column(Text)
     decided_by: Mapped[str] = mapped_column(Text)  # who, until M-007 brings logins
     decided_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     reversed_by: Mapped[str | None] = mapped_column(Text)

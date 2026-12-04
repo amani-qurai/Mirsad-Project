@@ -123,9 +123,9 @@ def test_a_held_file_stays_held_when_its_product_is_answered(client: TestClient)
     upload(client, "qalqilya-2026-11-21.csv", csv("2,2026-11-21,0100,ترمس كبير,1,100.00,", header=QALQILYA))
     queue = client.get("/queue").json()
     assert [o["code"] for o in queue["other"]] == ["FILE_AMOUNTS_EX_VAT", "FILE_AMOUNTS_EX_VAT"]
-    assert all(o["whole_file"] and o["answerable"] is False for o in queue["other"])
+    assert all(o["whole_file"] and o["answerable"] is True for o in queue["other"])  # M-016
     answer(client, spelling="ترمس كبير", product_code="0100", product_id=1)
-    # The product is known now, but the file still waits on the VAT decision (M-016).
+    # The product is known now, but the file still waits on the VAT decision.
     assert products_of("ترمس كبير") == [(1, False, False, False, "held")]
 
 

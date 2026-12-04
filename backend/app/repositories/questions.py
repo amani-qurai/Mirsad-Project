@@ -13,9 +13,11 @@ from typing import Any
 from sqlalchemy import Connection, and_, func, insert, or_, select, update
 
 from app.errors import SEVERITY, ErrorCode, Severity, worst
-from app.models import Branch, Finding, Resolution, RowResult, Upload
+from app.models import Branch, Finding, RawRow, Resolution, RowResult, Upload
 
 PRODUCT_CODES = (ErrorCode.PRODUCT_MATCH_UNCONFIRMED.value, ErrorCode.PRODUCT_NAME_CONFLICT.value)
+# Held file questions a person can answer now (M-016, D-028). The rest wait, listed.
+ANSWERABLE_FILE_CODES = (ErrorCode.FILE_AMOUNTS_EX_VAT.value, ErrorCode.FILE_DATE_FORMAT_CHANGED.value)
 
 
 def _open():
@@ -47,7 +49,8 @@ def open_other_questions(conn: Connection) -> list[Any]:
     return conn.execute(
         select(Finding.code, Finding.upload_id, Upload.file_name, Branch.code.label("branch"),
                func.count().filter(Finding.raw_row_id.is_not(None)).label("rows"),
-               func.bool_or(Finding.raw_row_id.is_(None)).label("whole_file"))
+               func.bool_or(Finding.raw_row_id.is_(None)).label("whole_file"),
+               func.any_value(Finding.context).label("context"))
         .join(Upload, Upload.id == Finding.upload_id).join(Branch, Branch.id == Upload.branch_id)
         .where(Finding.severity == Severity.HELD.value, Finding.code.not_in(PRODUCT_CODES), _open())
         .group_by(Finding.code, Finding.upload_id, Upload.file_name, Branch.code)
@@ -88,6 +91,92 @@ def record_answer(conn: Connection, *, spelling: str, code: str | None, product_
     ).scalar_one()
 
 
+def record_file_answer(conn: Connection, kind: str, by: str, **values: Any) -> int:
+    """A VAT answer (branch_id, vat_rate) or a date-format answer (upload_id, date_order)."""
+    return conn.execute(
+        insert(Resolution).values(kind=kind, decided_by=by, **values).returning(Resolution.id)
+    ).scalar_one()
+
+
+def vat_answer_in_force(conn: Connection, branch_id: int) -> int | None:
+    """The branch's VAT answer that has not been taken back, if any."""
+    return conn.execute(
+        select(Resolution.id).where(Resolution.kind == "vat", Resolution.branch_id == branch_id,
+                                    Resolution.reversed_at.is_(None))
+        .order_by(Resolution.id.desc()).limit(1)
+    ).scalar_one_or_none()
+
+
+def set_vat(conn: Connection, branch_id: int, rate: Any | None) -> None:
+    """The branch's VAT basis, as a person decided it (D-021). None: held again."""
+    values = ({"vat_basis": "excluded_add_vat", "vat_rate": rate} if rate is not None
+              else {"vat_basis": "excluded_held", "vat_rate": None})
+    conn.execute(update(Branch).where(Branch.id == branch_id).values(**values))
+
+
+def branch_by_code(conn: Connection, code: str) -> Any | None:
+    return conn.execute(select(Branch.id, Branch.code).where(Branch.code == code)).one_or_none()
+
+
+def open_file_findings(conn: Connection, code: ErrorCode, *, branch_id: int | None = None,
+                       upload_id: int | None = None) -> list[Any]:
+    """Open file-level questions with this code, for a branch or for one upload."""
+    query = (select(Finding.id, Finding.upload_id).join(Upload, Upload.id == Finding.upload_id)
+             .where(Finding.code == code.value, Finding.raw_row_id.is_(None), _open()))
+    if branch_id is not None:
+        query = query.where(Upload.branch_id == branch_id)
+    if upload_id is not None:
+        query = query.where(Finding.upload_id == upload_id)
+    return conn.execute(query.order_by(Finding.upload_id, Finding.id)).all()
+
+
+def file_finding_in_force(conn: Connection, upload_id: int, code: ErrorCode) -> bool:
+    """A statement about a file (e.g. FILE_VAT_ADDED) that still holds: made by no answer,
+    or by an answer not taken back."""
+    in_force = or_(Finding.resolution_id.is_(None), ~_open())
+    return conn.execute(
+        select(Finding.id).where(Finding.upload_id == upload_id, Finding.raw_row_id.is_(None),
+                                 Finding.code == code.value, in_force).limit(1)
+    ).first() is not None
+
+
+def uploads_decided_by(conn: Connection, resolution_id: int) -> list[int]:
+    """Every upload with a finding settled, or a statement made, by this answer."""
+    return list(conn.execute(
+        select(Finding.upload_id).where(Finding.resolution_id == resolution_id)
+        .distinct().order_by(Finding.upload_id)
+    ).scalars())
+
+
+def upload_for_replay(conn: Connection, upload_id: int) -> Any | None:
+    return conn.execute(
+        select(Upload.id, Upload.branch_id, Upload.file_name, Upload.content, Upload.status,
+               Upload.date_order, Branch.code.label("branch_code"))
+        .join(Branch, Branch.id == Upload.branch_id).where(Upload.id == upload_id)
+    ).one_or_none()
+
+
+def rows_of(conn: Connection, upload_id: int) -> dict[int, Any]:
+    """line → the row's id and the product it has now."""
+    rows = conn.execute(
+        select(RawRow.line, RawRow.id, RowResult.product_id)
+        .join(RowResult, RowResult.raw_row_id == RawRow.id).where(RawRow.upload_id == upload_id)
+    ).all()
+    return {r.line: r for r in rows}
+
+
+def file_held(conn: Connection, upload_id: int) -> bool:
+    """The file still waits on a person (an open held file-level finding)."""
+    return conn.execute(
+        select(Finding.id).where(Finding.upload_id == upload_id, Finding.raw_row_id.is_(None),
+                                 Finding.severity == Severity.HELD.value, _open()).limit(1)
+    ).first() is not None
+
+
+def set_figures(conn: Connection, raw_row_id: int, **values: Any) -> None:
+    conn.execute(update(RowResult).where(RowResult.raw_row_id == raw_row_id).values(**values))
+
+
 def answer(conn: Connection, resolution_id: int) -> Any | None:
     """The answer's columns (spelling, product_code, product_id, decided_at, reversed_at …)."""
     return conn.execute(select(*Resolution.__table__.c).where(Resolution.id == resolution_id)).one_or_none()
@@ -99,16 +188,23 @@ def record_reversal(conn: Connection, resolution_id: int, by: str) -> None:
 
 
 def answers(conn: Connection) -> list[dict[str, Any]]:
+    held = Finding.severity == Severity.HELD.value
     rows = conn.execute(
-        select(*Resolution.__table__.c, func.count(Finding.id).label("rows_settled"))
+        select(*Resolution.__table__.c, Branch.code.label("branch"),
+               func.count(Finding.id).filter(held, Finding.raw_row_id.is_not(None)).label("rows_settled"),
+               func.count(Finding.id).filter(held, Finding.raw_row_id.is_(None)).label("files_settled"))
         .outerjoin(Finding, Finding.resolution_id == Resolution.id)
-        .group_by(Resolution.id).order_by(Resolution.id.desc())
+        .outerjoin(Branch, Branch.id == Resolution.branch_id)
+        .group_by(Resolution.id, Branch.code).order_by(Resolution.id.desc())
     ).all()
     iso = lambda v: v.isoformat() if v else None  # noqa: E731
     return [
-        {"id": r.id, "spelling": r.spelling, "product_code": r.product_code, "product_id": r.product_id,
-         "created_product": r.created_product, "decided_by": r.decided_by, "decided_at": iso(r.decided_at),
-         "reversed_by": r.reversed_by, "reversed_at": iso(r.reversed_at), "rows_settled": r.rows_settled}
+        {"id": r.id, "kind": r.kind, "spelling": r.spelling, "product_code": r.product_code,
+         "product_id": r.product_id, "created_product": r.created_product, "branch": r.branch,
+         "vat_rate": str(r.vat_rate) if r.vat_rate is not None else None, "upload_id": r.upload_id,
+         "date_order": r.date_order, "decided_by": r.decided_by, "decided_at": iso(r.decided_at),
+         "reversed_by": r.reversed_by, "reversed_at": iso(r.reversed_at),
+         "rows_settled": r.rows_settled, "files_settled": r.files_settled}
         for r in rows
     ]
 
@@ -139,9 +235,12 @@ def _open_quantity_finding(raw_row_id: int):
     ).exists()
 
 
-def add_finding(conn: Connection, upload_id: int, raw_row_id: int, code: ErrorCode, context: dict[str, Any]) -> None:
+def add_finding(conn: Connection, upload_id: int, raw_row_id: int | None, code: ErrorCode, context: dict[str, Any],
+                resolution_id: int | None = None) -> None:
+    """raw_row_id None: a finding about the whole file."""
     conn.execute(insert(Finding).values(upload_id=upload_id, raw_row_id=raw_row_id, code=code.value,
-                                        severity=SEVERITY[code].value, context=context))
+                                        severity=SEVERITY[code].value, context=context,
+                                        resolution_id=resolution_id))
 
 
 def refresh_severity(conn: Connection, raw_row_ids: set[int]) -> None:

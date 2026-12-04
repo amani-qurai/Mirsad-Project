@@ -31,6 +31,7 @@ from app.pipeline.readers import read_bytes
 from app.pipeline.report import Decisions, FileReport, report_file
 from app.pipeline.validate import Scope, _value
 from app.repositories import catalogue as catalogue_repo
+from app.repositories import questions
 from app.repositories import uploads as repo
 
 log = logging.getLogger(__name__)
@@ -61,11 +62,12 @@ def _read(conn: Any, upload: repo.Claimed) -> None:
     seen = {upload.sha256: earlier[1]} if earlier else {}
     parsed = parse_file_name(upload.file_name)
     previous = repo.previous_date_order(conn, upload.branch_id, before=upload.id)
-    date_orders = {parsed.branch: Order(previous)} if parsed and previous else {}
+    date_orders = {upload.branch_code: Order(previous)} if previous else {}
     catalogue = catalogue_repo.load_catalogue(conn)
     decisions = Decisions(vat_added=repo.vat_decisions(conn))
 
-    report = report_file(upload.content, upload.file_name, seen, date_orders, catalogue, decisions)
+    report = report_file(upload.content, upload.file_name, seen, date_orders, catalogue, decisions,
+                         branch=upload.branch_code)
     period = parsed.period if parsed else (None, None)
 
     if report.file_code is not None:
@@ -95,7 +97,12 @@ def _read(conn: Any, upload: repo.Claimed) -> None:
         results.append(_result(upload, raw_id, result, report, written))
         findings += [_finding(upload.id, raw_id, f.code, f.context) for f in result.findings]
     repo.store_results(conn, results)
-    findings += [_finding(upload.id, None, f.code, f.context) for f in report.file_findings]
+    # VAT added because of a person's answer points at that answer, so taking the answer
+    # back finds this file too (M-016).
+    vat_answer = questions.vat_answer_in_force(conn, upload.branch_id)
+    findings += [_finding(upload.id, None, f.code, f.context,
+                          vat_answer if f.code is ErrorCode.FILE_VAT_ADDED else None)
+                 for f in report.file_findings]
     repo.store_findings(conn, findings)
 
     source = table.source
@@ -126,6 +133,7 @@ def _result(upload: repo.Claimed, raw_id: int, result: Any, report: FileReport,
     }
 
 
-def _finding(upload_id: int, raw_id: int | None, code: ErrorCode, context: dict[str, Any]) -> dict[str, Any]:
+def _finding(upload_id: int, raw_id: int | None, code: ErrorCode, context: dict[str, Any],
+             resolution_id: int | None = None) -> dict[str, Any]:
     return {"upload_id": upload_id, "raw_row_id": raw_id, "code": code.value,
-            "severity": SEVERITY[code].value, "context": context}
+            "severity": SEVERITY[code].value, "context": context, "resolution_id": resolution_id}

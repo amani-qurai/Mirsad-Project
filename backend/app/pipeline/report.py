@@ -256,11 +256,15 @@ def report_file(
     date_orders: dict[str, Order] | None = None,
     catalogue: Catalogue | None = None,
     decisions: Decisions | None = None,
+    branch: str | None = None,
 ) -> FileReport:
     """Read, map and check one file.
 
     ``seen`` maps sha256 → name for this batch. ``date_orders`` maps branch →
     the date order of its last file; it is read to detect a change and updated.
+    ``branch`` is the branch the file was stored under; without it, the one its
+    name says. A file named «week 46 final.csv» for Qalqilya is still Qalqilya's,
+    and follows Qalqilya's VAT decision (M-016).
     """
     digest = hashlib.sha256(data).hexdigest()
     if seen is not None:
@@ -275,7 +279,7 @@ def report_file(
         return FileReport(name, digest, error.code, error.context)
 
     parsed = parse_file_name(name)
-    branch = parsed.branch if parsed else None
+    branch = branch or (parsed.branch if parsed else None)
     file_findings: list[Finding] = []
 
     vat_rate = None
@@ -305,16 +309,16 @@ def report_file(
         # Values only readable as day/month and values only readable as
         # month/day in one file: the till changed format mid-file.
         file_findings.append(Finding(ErrorCode.FILE_DATE_FORMAT_CHANGED, {"file": name, "within_file": True}))
-    elif parsed is not None and date_orders is not None and order is not None:
-        previous = date_orders.get(parsed.branch)
+    elif branch is not None and date_orders is not None and order is not None:
+        previous = date_orders.get(branch)
         if previous is not None and previous is not order:
             file_findings.append(
                 Finding(
                     ErrorCode.FILE_DATE_FORMAT_CHANGED,
-                    {"file": name, "branch": parsed.branch, "previous": previous.value, "current": order.value},
+                    {"file": name, "branch": branch, "previous": previous.value, "current": order.value},
                 )
             )
-        date_orders[parsed.branch] = order
+        date_orders[branch] = order
 
     return FileReport(
         name=name,
@@ -323,7 +327,7 @@ def report_file(
         extension_mismatch=table.source.extension_mismatch,
         amount_basis=mapping.amount_basis,
         fields_absent=tuple(f for f in Field if not mapping.has(f)),
-        branch=parsed.branch if parsed else None,
+        branch=branch,
         week_start=parsed.week_start.isoformat() if parsed else None,
         date_order=order,
         date_order_evidence=check.dates.order_evidence,
