@@ -75,3 +75,11 @@ def test_both_orders_inside_one_file_hold_it() -> None:
     )
     assert report.file_findings[0].context["within_file"] is True
     assert report.held_file
+
+
+def test_an_excel_date_with_a_time_is_read_not_rejected() -> None:
+    # Before M-033 a date-time cell came through as "2026-10-04T23:30:00" and was rejected
+    # as unreadable. It is the branch's evening sale, in its own week.
+    report = report_file(csv("1,2026-10-04T23:30:00,0002,ابريق زجاج,2,596.63,"), "ramallah-2026-10-04.csv")
+    assert report.rows[0].date == dt.date(2026, 10, 4)
+    assert report.rows_rejected == 0

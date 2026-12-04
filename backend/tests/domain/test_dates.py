@@ -126,3 +126,41 @@ def test_hebron_mixed_digits_read_as_one_format() -> None:
     assert [r.value for r in result.results] == [D(2026, 10, 1), D(2026, 9, 30), D(2026, 9, 28)]
     assert result.results[0].context["value"] == "٠١/١٠/٢٠٢٦"  # the original is what is reported
     assert result.order is Order.DMY
+
+
+# ── A time of day: the branch's own clock (M-033) ───────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        # No zone: the till's wall clock. Never converted; a late sale is that evening's.
+        ("2026-11-01 23:30", {Order.YMD: D(2026, 11, 1)}),
+        ("2026-11-01T23:59:59", {Order.YMD: D(2026, 11, 1)}),
+        ("2026-11-01 00:05", {Order.YMD: D(2026, 11, 1)}),
+        ("30/09/2026 11:30 PM", {Order.DMY: D(2026, 9, 30)}),
+        ("30/09/2026 12:15 am", {Order.DMY: D(2026, 9, 30)}),
+        ("٣٠/٠٩/٢٠٢٦ ٢٣:٣٠", {Order.DMY: D(2026, 9, 30)}),
+        ("2026-11-01T23:30:00.000", {Order.YMD: D(2026, 11, 1)}),
+        # A zone: moved to Hebron first. Winter is UTC+2, summer UTC+3.
+        ("2026-11-01T22:30:00Z", {Order.YMD: D(2026, 11, 2)}),
+        ("2026-11-01T21:59:59Z", {Order.YMD: D(2026, 11, 1)}),
+        ("2026-07-01T21:30:00Z", {Order.YMD: D(2026, 7, 2)}),
+        ("2026-07-01T20:59:00 UTC", {Order.YMD: D(2026, 7, 1)}),
+        ("2026-11-02T00:30:00+02:00", {Order.YMD: D(2026, 11, 2)}),
+        ("2026-11-01T18:30:00-05:00", {Order.YMD: D(2026, 11, 2)}),
+    ],
+)
+def test_a_sale_belongs_to_the_branchs_own_day(raw: str, expected: dict) -> None:
+    assert readings(raw) == expected
+
+
+@pytest.mark.parametrize("raw", ["2026-11-01 25:00", "2026-11-01 23:61", "30/09/2026 13:00 PM", "30/09/2026 0:30 am"])
+def test_a_time_that_is_not_a_time_is_never_dropped_to_read_the_date(raw: str) -> None:
+    # Shaped like a date and time, but the time is impossible: the value is not trusted.
+    assert readings(raw) == {}
+
+
+def test_both_readings_of_an_ambiguous_date_keep_their_time() -> None:
+    # 01/11 at 23:30 UTC: 2 November or 12 January in Hebron, still for a person to choose.
+    assert readings("01/11/2026 23:30Z") == {Order.DMY: D(2026, 11, 2), Order.MDY: D(2026, 1, 12)}

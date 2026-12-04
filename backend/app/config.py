@@ -8,6 +8,12 @@ from __future__ import annotations
 import os
 from decimal import Decimal
 
+# Every branch trades on Hebron time (PROJECT-PLAN §1.9). A sale's day is the day on the
+# branch's own clock: a 23:30 sale is that evening's, and a time sent in UTC is moved to
+# Hebron before its day is taken (M-033, D-033). All eleven branches share it; a branch
+# elsewhere would need its own, and nothing here assumes otherwise silently.
+TIME_ZONE = "Asia/Hebron"
+
 # Palestinian VAT. Used only to *suggest* the correction for a branch whose
 # amounts are pre-VAT; the correction itself is a person's decision (D-021).
 VAT_RATE = Decimal("0.16")
