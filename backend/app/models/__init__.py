@@ -41,7 +41,9 @@ from sqlalchemy import (
     LargeBinary,
     MetaData,
     Numeric,
+    SmallInteger,
     Text,
+    Time,
     UniqueConstraint,
     func,
     text,
@@ -116,6 +118,29 @@ class UnverifiedPeriod(Base):
     starts_on: Mapped[dt.date] = mapped_column(Date)
     ends_on: Mapped[dt.date | None] = mapped_column(Date)  # None: still unverified
     reason: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class TradingHours(Base):
+    """When a branch is open on one weekday (M-030, D-038): the hours a figure was earned in.
+    A branch's week is these rows; a weekday with none is closed. A change of hours is a new
+    row from the day it starts (valid_from), and the old row gets its last day (valid_to):
+    rows are never deleted, so last year's figures keep last year's hours."""
+
+    __tablename__ = "trading_hours"
+    __table_args__ = (
+        CheckConstraint("weekday BETWEEN 0 AND 6", name="weekday"),  # Python's: Monday is 0
+        CheckConstraint("closes > opens", name="closes_after_opens"),
+        CheckConstraint("valid_to IS NULL OR valid_from IS NULL OR valid_to >= valid_from", name="valid_to_after_from"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    branch_id: Mapped[int] = mapped_column(ForeignKey("branches.id", ondelete="RESTRICT"), index=True)
+    weekday: Mapped[int] = mapped_column(SmallInteger)
+    opens: Mapped[dt.time] = mapped_column(Time)  # on the branch's own clock (Asia/Hebron)
+    closes: Mapped[dt.time] = mapped_column(Time)
+    valid_from: Mapped[dt.date | None] = mapped_column(Date)  # None: since before our records
+    valid_to: Mapped[dt.date | None] = mapped_column(Date)  # None: still so
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

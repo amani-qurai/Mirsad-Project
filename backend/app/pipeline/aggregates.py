@@ -33,7 +33,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import Engine
 
-from app.config import CLOSED_WEEKDAYS, LINES_PAGE_SIZE, TIME_ZONE
+from app.config import CLOSED_WEEKDAYS, LINES_PAGE_SIZE, STANDARD_DAY_HOURS, TIME_ZONE
 from app.domain import periods
 from app.errors import Severity
 from app.repositories import aggregates as repo
@@ -83,7 +83,7 @@ def _block(sums: dict[str, Any], unverified: dict[str, Any], days: dict[str, Any
     }
 
 
-def _period(engine_rows: list[Any], engine_files: list[Any], branches: list[Any],
+def _period(engine_rows: list[Any], engine_files: list[Any], branches: list[Any], schedules: dict[int, Any],
             start: dt.date, end: dt.date, now: dt.date) -> dict[int, dict[str, Any]]:
     """One period, every branch: its block, and the facts the comparison needs."""
     sums: dict[int, dict[str, Any]] = defaultdict(_empty)
@@ -104,11 +104,19 @@ def _period(engine_rows: list[Any], engine_files: list[Any], branches: list[Any]
         unread = [f for f in own if f.status != "read"]
         unusable = [f for f in own if f.status == "read" and f.unusable]
         usable = [f for f in own if f.status == "read" and not f.unusable] + [f for f in copies if f.status == "read"]
-        trading = periods.trading_days(start, min(end, now), CLOSED_WEEKDAYS, b.opened_at, b.closed_at)
-        not_yet = periods.trading_days(max(start, now + periods.DAY), end, CLOSED_WEEKDAYS, b.opened_at, b.closed_at) \
-            if end > now else []
+        hours = schedules.get(b.id)
+        trading = periods.trading_days(start, min(end, now), CLOSED_WEEKDAYS, b.opened_at, b.closed_at, hours)
+        not_yet = periods.trading_days(max(start, now + periods.DAY), end, CLOSED_WEEKDAYS, b.opened_at, b.closed_at,
+                                       hours) if end > now else []
         missing = periods.uncovered(trading, [(f.first, f.last) for f in usable])
-        days = {"trading": len(trading), "without_figures": [d.isoformat() for d in missing], "not_yet": len(not_yet)}
+        days = {
+            "trading": len(trading), "without_figures": [d.isoformat() for d in missing], "not_yet": len(not_yet),
+            # The hours the branch was due to trade on those days, beside a standard day's:
+            # stated, never used to adjust the figure (M-030, PROJECT-PLAN §1.13).
+            "hours": str(periods.scheduled_hours(trading, hours, STANDARD_DAY_HOURS)),
+            "standard_hours": str(STANDARD_DAY_HOURS * len(trading)),
+            "hours_known": bool(hours),
+        }
         files = {"files_unread": len(unread), "files_unusable": len(unusable),
                  "files_without_returns": sum(1 for f in own if f.no_returns)}
         unverified = hand[b.id]["rows"] > 0 or any(f.unverified for f in mine)
@@ -161,9 +169,11 @@ def branch_figures(engine: Engine, start: dt.date, end: dt.date,
     now = now or today()
     with engine.connect() as conn:
         branches = repo.branches(conn)
-        current = _period(repo.rows(conn, start, end), repo.files(conn, start, end), branches, start, end, now)
+        schedules = repo.schedules(conn)
+        current = _period(repo.rows(conn, start, end), repo.files(conn, start, end), branches, schedules,
+                          start, end, now)
         previous = _period(repo.rows(conn, compare_start, compare_end), repo.files(conn, compare_start, compare_end),
-                           branches, compare_start, compare_end, now)
+                           branches, schedules, compare_start, compare_end, now)
 
     listed = []
     for b in branches:

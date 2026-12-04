@@ -13,7 +13,7 @@ function block(over: Partial<BranchBlock["completeness"]> = {}, unverified = { r
       outside_product: { rows: 0, amount: "0.00" },
       held: { rows: 0, amount: "0.00", rows_date_unknown: 0 },
       rejected: { rows: 0, amount: "0.00", rows_amount_unknown: 0, rows_date_unknown: 0 },
-      days: { trading: 6, without_figures: [], not_yet: 0 },
+      days: { trading: 6, without_figures: [], not_yet: 0, hours: "66", standard_hours: "66", hours_known: true },
       files_unread: 0,
       files_unusable: 0,
       files_without_returns: 0,
@@ -39,7 +39,7 @@ describe("what a branch's figure is missing", () => {
         {
           outside_product: { rows: 2, amount: "5.00" },
           held: { rows: 1, amount: "100.00", rows_date_unknown: 1 },
-          days: { trading: 6, without_figures: ["2026-11-14", "2026-11-15"], not_yet: 2 },
+          days: { trading: 6, without_figures: ["2026-11-14", "2026-11-15"], not_yet: 2, hours: "66", standard_hours: "66", hours_known: true },
           rejected: { rows: 3, amount: "8.00", rows_amount_unknown: 1, rows_date_unknown: 0 },
           files_unread: 1,
         },

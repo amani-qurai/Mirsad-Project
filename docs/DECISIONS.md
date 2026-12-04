@@ -693,3 +693,15 @@ The time itself is not kept: block one counts days, and the raw row keeps the va
 **A page is 100 lines** (`LINES_PAGE_SIZE`); the count and the sum always cover every line. Lines run by day, then file, then line; lines with no readable date come last.
 
 **Not in this task:** opening the all-branches figure (it is the branches' figures added; each opens on its own), and a phone layout for the lines table, which scrolls inside its box at 375 px (the phone view is M-029, block two).
+
+## D-038 — Each branch's trading week is data, and every figure states its hours
+
+**Decided:** 6 Dec 2026 · **By:** the team, building M-030
+
+**`trading_hours`** (migration 0009): one row per branch and weekday it opens, opening and closing time on the branch's own clock. A weekday with no row is closed; Friday has none anywhere. Seeded from CLIENT-REPLY-003 §2: 09:00–20:00 Saturday to Thursday, except Ramallah (Sunday from 12:00), Hebron (Thursday to 15:00), Qalqilya (to 19:00), Jericho (08:00–19:00) and Salfit (10:00–19:00). A change of hours closes the old row (`valid_to`) and adds a new one from its first day; rows are never deleted, so a past period keeps the hours it was traded in.
+
+**Every figure's `days` now states `hours`** (what the branch was due to trade on its trading days) beside **`standard_hours`** (eleven a day, `STANDARD_DAY_HOURS`). The figure itself is never adjusted (PROJECT-PLAN §1.13: "Adjusting is not the remedy for a hidden handicap. Declaring is."). Showing the difference, and marking comparisons it makes unfair, is M-022's.
+
+**A branch with no hours on record** trades every day but Friday at the standard day, flagged `hours_known: false`: an unknown is never shown as a shortfall, and never hides a missing file.
+
+**Real files, 1–7 November:** Hebron 61 of 66 hours, Ramallah 63, Qalqilya 60, Salfit 54; Jericho 66 (shifted, not shorter); the rest 66. Exactly the client's table.

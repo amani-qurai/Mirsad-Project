@@ -51,7 +51,8 @@ def test_a_branch_total_carries_what_it_is_missing(client: TestClient) -> None:
     assert completeness["outside_product"] == {"rows": 1, "amount": "10.00"}
     assert completeness["rejected"] == {"rows": 1, "amount": "8.00", "rows_amount_unknown": 0, "rows_date_unknown": 1}
     assert completeness["held"]["rows"] == 0
-    assert completeness["days"] == {"trading": 6, "without_figures": [], "not_yet": 0}
+    assert completeness["days"] == {"trading": 6, "without_figures": [], "not_yet": 0,
+                                    "hours": "66", "standard_hours": "66", "hours_known": True}
     assert nablus["rank"] == 1 and nablus["not_ranked"] is None
 
 
@@ -154,7 +155,8 @@ def test_a_branch_opened_inside_the_comparison_has_no_change(client: TestClient)
 def test_days_still_to_come_are_not_missing(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(aggregates, "today", lambda: dt.date(2026, 11, 16))
     days = of(figures(client, **WEEK), "nablus")["current"]["completeness"]["days"]
-    assert days == {"trading": 3, "without_figures": ["2026-11-14", "2026-11-15", "2026-11-16"], "not_yet": 3}
+    assert days["trading"] == 3 and days["not_yet"] == 3
+    assert days["without_figures"] == ["2026-11-14", "2026-11-15", "2026-11-16"]
 
 
 def test_a_file_that_gave_nothing_is_counted(client: TestClient) -> None:
@@ -177,3 +179,38 @@ def test_signed_out_readers_get_nothing(database_url: str) -> None:
 
     response = TestClient(app, base_url="https://testserver").get("/aggregates/branches", params=WEEK)
     assert response.status_code == 401
+
+
+# ── Trading hours (M-030, D-038) ─────────────────────────────────────────────────
+
+
+def test_each_branch_states_the_hours_it_was_due_to_trade(client: TestClient) -> None:
+    result = figures(client, **WEEK)
+    hours = {b["branch"]: (b["current"]["completeness"]["days"]["hours"],
+                           b["current"]["completeness"]["days"]["standard_hours"]) for b in result["branches"]}
+    # CLIENT-REPLY-003: a standard week is 66 hours.
+    assert hours["nablus"] == ("66", "66")
+    assert hours["ramallah"] == ("63", "66")  # Sunday from noon
+    assert hours["hebron"] == ("61", "66")  # Thursday to three
+    assert hours["qalqilya"] == ("60", "66")  # an hour short, every day
+    assert hours["jericho"] == ("66", "66")  # shifted earlier, not shorter
+    assert hours["salfit"] == ("54", "66")
+
+
+def test_hours_are_never_deleted_and_a_change_keeps_the_past(client: TestClient) -> None:
+    with pytest.raises(sa.exc.DBAPIError, match="mirsad"):
+        with db.engine().begin() as conn:
+            conn.execute(sa.text("DELETE FROM trading_hours"))
+    # Nablus opens an hour later from 16 November: a new row, and the old one closed.
+    with db.engine().begin() as conn:
+        conn.execute(sa.text(
+            "UPDATE trading_hours SET valid_to = DATE '2026-11-15' "
+            "WHERE branch_id = (SELECT id FROM branches WHERE code = 'nablus')"))
+        conn.execute(sa.text(
+            "INSERT INTO trading_hours (branch_id, weekday, opens, closes, valid_from) "
+            "SELECT b.id, w, TIME '10:00', TIME '20:00', DATE '2026-11-16' FROM branches b, "
+            "unnest(ARRAY[5, 6, 0, 1, 2, 3]) AS w WHERE b.code = 'nablus'"))
+    days = of(figures(client, **WEEK), "nablus")["current"]["completeness"]["days"]
+    assert days["hours"] == "62"  # 11 + 11 on Saturday and Sunday, then 10 a day for four
+    before = of(figures(client, start="2026-11-07", end="2026-11-13"), "nablus")["current"]["completeness"]["days"]
+    assert before["hours"] == "66"

@@ -17,7 +17,17 @@ type Completeness = {
 export type BranchBlock = {
   total: string;
   rows: number;
-  completeness: Completeness & { days: { trading: number; without_figures: string[]; not_yet: number } };
+  completeness: Completeness & {
+    days: {
+      trading: number;
+      without_figures: string[];
+      not_yet: number;
+      /** Hours the branch was due to trade on its trading days, and a standard day's (M-030). */
+      hours: string;
+      standard_hours: string;
+      hours_known: boolean;
+    };
+  };
   unverified: { rows: number; total: string };
 };
 
