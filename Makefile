@@ -7,7 +7,7 @@ DATABASE_URL ?= postgresql://mirsad:$(or $(POSTGRES_PASSWORD),mirsad-local)@127.
 export DATABASE_URL
 
 .DEFAULT_GOAL := help
-.PHONY: help up down logs ps install migrate test test-api test-web check-locales typecheck build ci
+.PHONY: help up down logs ps install migrate user test test-api test-web check-locales typecheck build ci
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -30,6 +30,9 @@ install: ## Install backend and web dependencies locally
 
 migrate: ## Bring the database schema up to date (Alembic)
 	cd backend && ../$(PYTHON) -m alembic upgrade head
+
+user: ## Create an account: make user USERNAME=rania ROLE=resolver NAME="رانيا" (asks for the password)
+	cd backend && ../$(PYTHON) -m app.manage create-user $(USERNAME) --role $(ROLE) --name "$(NAME)"
 
 test: test-api test-web check-locales ## Run every test
 

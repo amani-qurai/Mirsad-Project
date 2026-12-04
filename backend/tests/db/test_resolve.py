@@ -13,9 +13,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from app import db
-from app.api.main import app
 from app.pipeline import resolve
-from tests.db.test_upload import QALQILYA, client, csv, fresh_schema, query, upload  # noqa: F401  (fixtures)
+from tests.db.test_upload import QALQILYA, client, csv, fresh_schema, query, signed_in_client, upload  # noqa: F401  (fixtures)
 
 WEEK_1 = csv("1,2026-11-14,0100,شاي أخضر,2,24.00,", "2,2026-11-14,0200,قهوة عربية,1,35.00,")
 # A new spelling arriving with a code the catalogue knows: a question, never a guess (D-018).
@@ -24,7 +23,7 @@ WEEK_3 = csv("5,2026-11-28,0100,شاي اخضر ممتاز,1,15.00,")
 
 
 def answer(client: TestClient, **body: object) -> dict:
-    response = client.post("/queue/products/answer", json={"by": "rania", **body})
+    response = client.post("/queue/products/answer", json=body)
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -74,14 +73,14 @@ def test_reversing_asks_again_about_every_row_it_decided(asked: TestClient) -> N
     resolution = answer(asked, spelling="شاي اخضر ممتاز", product_code="0100", product_id=1)["resolution"]
     upload(asked, "nablus-2026-11-28.csv", WEEK_3)  # matched through the answer
 
-    response = asked.post(f"/resolutions/{resolution}/reverse", json={"by": "suha"})
+    response = asked.post(f"/resolutions/{resolution}/reverse", json={})
     assert response.status_code == 200
     # The two rows it settled, and the later row it matched: all questions again.
     assert products_of("شاي اخضر ممتاز") == [(None, True, False, False, "held")] * 3
     queue = asked.get("/queue").json()
     assert queue["counts"]["product_rows"] == 3
     [record] = asked.get("/resolutions").json()
-    assert record["reversed_by"] == "suha" and record["reversed_at"]  # the answer stays on record
+    assert record["reversed_by"] == "rania" and record["reversed_at"]  # the answer stays on record
     # The settled findings keep their (reversed) answer; the later row got a new question.
     assert query("SELECT count(*) FROM findings WHERE resolution_id = :r", r=resolution)[0][0] == 2
     # Exactly one open question per row: reopened, not duplicated.
@@ -91,13 +90,13 @@ def test_reversing_asks_again_about_every_row_it_decided(asked: TestClient) -> N
            GROUP BY f.raw_row_id""")
     assert len(open_per_row) == 3 and all(n == 1 for _, n in open_per_row)
 
-    again = asked.post(f"/resolutions/{resolution}/reverse", json={"by": "suha"})
+    again = asked.post(f"/resolutions/{resolution}/reverse", json={})
     assert again.status_code == 409 and again.json()["error"]["code"] == "RESOLUTION_ALREADY_REVERSED"
 
 
 def test_reversed_then_answered_differently(asked: TestClient) -> None:
     first = answer(asked, spelling="شاي اخضر ممتاز", product_code="0100", product_id=1)["resolution"]
-    asked.post(f"/resolutions/{first}/reverse", json={"by": "rania"})
+    asked.post(f"/resolutions/{first}/reverse", json={})
     second = answer(asked, spelling="شاي اخضر ممتاز", product_code="0100", new_product=True)
     new_product = query("SELECT product_id, created_product FROM resolutions WHERE id = :r",
                         r=second["resolution"])[0]
@@ -132,16 +131,14 @@ def test_a_held_file_stays_held_when_its_product_is_answered(client: TestClient)
 @pytest.mark.parametrize(
     ("body", "status", "code"),
     [
-        ({"spelling": "لا يوجد", "product_id": 1, "by": "rania"}, 409, "QUESTION_NOT_OPEN"),
-        ({"spelling": "شاي اخضر ممتاز", "product_code": "0100", "product_id": 99, "by": "rania"}, 404, "PRODUCT_NOT_FOUND"),
+        ({"spelling": "لا يوجد", "product_id": 1}, 409, "QUESTION_NOT_OPEN"),
+        ({"spelling": "شاي اخضر ممتاز", "product_code": "0100", "product_id": 99}, 404, "PRODUCT_NOT_FOUND"),
         # A product_id that was not sent is never read as «a new product» (Imam's review).
-        ({"spelling": "شاي اخضر ممتاز", "product_code": "0100", "by": "rania"}, 422, "REQUEST_INVALID"),
-        ({"spelling": "شاي اخضر ممتاز", "product_code": "0100", "product_id": 1, "new_product": True,
-          "by": "rania"}, 422, "REQUEST_INVALID"),
+        ({"spelling": "شاي اخضر ممتاز", "product_code": "0100"}, 422, "REQUEST_INVALID"),
+        ({"spelling": "شاي اخضر ممتاز", "product_code": "0100", "product_id": 1, "new_product": True},
+         422, "REQUEST_INVALID"),
         # The question is named with the code its rows arrived with.
-        ({"spelling": "شاي اخضر ممتاز", "product_id": 1, "by": "rania"}, 409, "QUESTION_NOT_OPEN"),
-        ({"spelling": "شاي اخضر ممتاز", "product_id": 1}, 422, "REQUEST_INVALID"),
-        ({"spelling": "شاي اخضر ممتاز", "product_id": 1, "by": "   "}, 422, "REQUEST_INVALID"),
+        ({"spelling": "شاي اخضر ممتاز", "product_id": 1}, 409, "QUESTION_NOT_OPEN"),
     ],
 )
 def test_refused_answers_change_nothing(asked: TestClient, body: dict, status: int, code: str) -> None:
@@ -152,8 +149,8 @@ def test_refused_answers_change_nothing(asked: TestClient, body: dict, status: i
 
 
 def test_an_invalid_request_names_fields_not_sentences(asked: TestClient) -> None:
-    response = asked.post("/queue/products/answer", json={"spelling": "شاي"})
-    assert response.json() == {"error": {"code": "REQUEST_INVALID", "context": {"fields": "by"}}}
+    response = asked.post("/queue/products/answer", json={"product_id": 1})
+    assert response.json() == {"error": {"code": "REQUEST_INVALID", "context": {"fields": "spelling"}}}
 
 
 def test_an_answer_is_never_deleted_or_edited(asked: TestClient) -> None:
@@ -165,7 +162,7 @@ def test_an_answer_is_never_deleted_or_edited(asked: TestClient) -> None:
     ):
         with pytest.raises(DBAPIError), db.engine().begin() as conn:
             conn.execute(text(sql), {"r": resolution})
-    asked.post(f"/resolutions/{resolution}/reverse", json={"by": "rania"})
+    asked.post(f"/resolutions/{resolution}/reverse", json={})
     with pytest.raises(DBAPIError), db.engine().begin() as conn:  # reversed once; never un-reversed
         conn.execute(text("UPDATE resolutions SET reversed_at = NULL, reversed_by = NULL WHERE id = :r"),
                      {"r": resolution})
@@ -179,7 +176,7 @@ def test_reversing_never_invents_a_product(asked: TestClient) -> None:
     upload(asked, "nablus-2026-11-28.csv", csv("6,2026-11-28,,شاي أخضر ممتاز,1,15.00,"))
     products_before = query("SELECT count(*) FROM products")[0][0]
 
-    response = asked.post(f"/resolutions/{resolution}/reverse", json={"by": "rania"})
+    response = asked.post(f"/resolutions/{resolution}/reverse", json={})
     assert response.status_code == 200, response.text
     assert products_of("شاي أخضر ممتاز") == [(None, True, False, False, "held")]
     assert query("SELECT count(*) FROM products")[0][0] == products_before
@@ -212,7 +209,7 @@ def test_an_unexpected_failure_is_a_code_not_a_sentence(database_url: str, monke
         raise RuntimeError("simulated")
 
     monkeypatch.setattr(resolve, "queue", broken)
-    with TestClient(app, raise_server_exceptions=False) as plain:
+    with signed_in_client("rania", raise_server_exceptions=False) as plain:
         response = plain.get("/queue")
     assert response.status_code == 500
     assert response.json() == {"error": {"code": "INTERNAL_ERROR", "context": {}}}

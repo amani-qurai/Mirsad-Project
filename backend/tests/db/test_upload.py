@@ -7,6 +7,7 @@ it returns, so the file has been read by the time the request comes back.
 
 from __future__ import annotations
 
+import secrets
 from collections.abc import Iterator
 from decimal import Decimal
 
@@ -21,6 +22,8 @@ from app import db
 from app.api.main import app
 from app.config import UPLOAD_MAX_BYTES
 from app.pipeline import ingest
+from app.repositories import users
+from app.security import hash_password
 from app.repositories import uploads as repo
 from tests.db.conftest import BACKEND
 
@@ -40,9 +43,28 @@ WEEK = csv(
 )
 
 
+# Synthetic accounts (NN-11): a password made for this run, hashed once.
+PASSWORD = secrets.token_urlsafe(16)
+PASSWORD_HASH = hash_password(PASSWORD)
+PEOPLE = {"rania": ("resolver", "رانيا"), "suha": ("owner", "سهى")}
+
+
+def signed_in_client(username: str, **options: object) -> TestClient:
+    """A client signed in as one of PEOPLE, over HTTPS (the cookie is Secure)."""
+    role, name = PEOPLE[username]
+    with db.engine().begin() as conn:
+        if users.by_username(conn, username) is None:
+            users.create(conn, username=username, display_name=name, role=role, password_hash=PASSWORD_HASH)
+    test_client = TestClient(app, base_url="https://testserver", **options)
+    response = test_client.post("/auth/login", json={"username": username, "password": PASSWORD})
+    assert response.status_code == 200, response.text
+    return test_client
+
+
 @pytest.fixture
 def client(database_url: str) -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
+    """Rania: uploads and answers (M-007)."""
+    with signed_in_client("rania") as test_client:
         yield test_client
 
 

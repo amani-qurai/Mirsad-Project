@@ -14,6 +14,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, StringConstraints
 
+from app.api.auth import Reader, Resolver
 from app.config import VAT_RATE
 from app.db import engine
 from app.errors import ErrorCode, MirsadError
@@ -22,8 +23,6 @@ from app.repositories import questions as repo
 
 router = APIRouter()
 
-# Who decided: free text until M-007 brings logins; then the session's user.
-Person = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
 class ProductAnswer(BaseModel):
@@ -36,58 +35,51 @@ class ProductAnswer(BaseModel):
     product_code: str | None = None
     product_id: int | None = None
     new_product: bool = False
-    by: Person
 
 
 class VatAnswer(BaseModel):
     branch: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     # A fraction (0.16), suggested by the question; a person may decide another (D-021).
     rate: Annotated[Decimal, Field(gt=0, lt=1, max_digits=5, decimal_places=4)] = VAT_RATE
-    by: Person
 
 
 class DateFormatAnswer(BaseModel):
     upload_id: int
-    by: Person
-
-
-class Reversal(BaseModel):
-    by: Person
 
 
 @router.get("/queue")
-def get_queue() -> dict[str, Any]:
+def get_queue(_: Reader) -> dict[str, Any]:
     return resolve.queue(engine())
 
 
 @router.post("/queue/products/answer", status_code=201)
-def answer_product(body: ProductAnswer) -> dict[str, Any]:
+def answer_product(body: ProductAnswer, user: Resolver) -> dict[str, Any]:
     if (body.product_id is None) == (not body.new_product):
         raise MirsadError(ErrorCode.REQUEST_INVALID, {"fields": "product_id, new_product"})
     resolution, settled = resolve.answer_product(
-        engine(), spelling=body.spelling, code=body.product_code, product_id=body.product_id, by=body.by
+        engine(), spelling=body.spelling, code=body.product_code, product_id=body.product_id, by=user.username
     )
     return {"resolution": resolution, "rows_settled": settled}
 
 
 @router.post("/queue/vat/answer", status_code=201)
-def answer_vat(body: VatAnswer) -> dict[str, Any]:
-    resolution, uploads = resolve.answer_vat(engine(), branch=body.branch, rate=body.rate, by=body.by)
+def answer_vat(body: VatAnswer, user: Resolver) -> dict[str, Any]:
+    resolution, uploads = resolve.answer_vat(engine(), branch=body.branch, rate=body.rate, by=user.username)
     return {"resolution": resolution, "uploads": uploads}
 
 
 @router.post("/queue/date-format/answer", status_code=201)
-def answer_date_format(body: DateFormatAnswer) -> dict[str, Any]:
-    return {"resolution": resolve.answer_date_format(engine(), upload_id=body.upload_id, by=body.by)}
+def answer_date_format(body: DateFormatAnswer, user: Resolver) -> dict[str, Any]:
+    return {"resolution": resolve.answer_date_format(engine(), upload_id=body.upload_id, by=user.username)}
 
 
 @router.post("/resolutions/{resolution_id}/reverse")
-def reverse(resolution_id: int, body: Reversal) -> dict[str, Any]:
-    resolve.reverse(engine(), resolution_id, body.by)
+def reverse(resolution_id: int, user: Resolver) -> dict[str, Any]:
+    resolve.reverse(engine(), resolution_id, user.username)
     return {"resolution": resolution_id, "reversed": True}
 
 
 @router.get("/resolutions")
-def list_resolutions() -> list[dict[str, Any]]:
+def list_resolutions(_: Reader) -> list[dict[str, Any]]:
     with engine().connect() as conn:
         return repo.answers(conn)
