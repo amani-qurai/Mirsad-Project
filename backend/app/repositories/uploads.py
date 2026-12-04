@@ -176,6 +176,17 @@ def count_nowhere(conn: Connection, raw_row_id: int) -> None:
 # ── What the API shows about an upload ───────────────────────────────────────────────
 
 
+def current_finding() -> Any:
+    """SQL: whether a finding still holds. A held question: not answered, or its answer
+    taken back. Any other finding: made by no answer, or by one still in force (M-016)."""
+    reversed_answer = select(Resolution.id).where(
+        Resolution.id == Finding.resolution_id, Resolution.reversed_at.is_not(None)).exists()
+    return case(
+        (Finding.severity == "held", or_(Finding.resolution_id.is_(None), reversed_answer)),
+        else_=or_(Finding.resolution_id.is_(None), ~reversed_answer),
+    )
+
+
 def summary(conn: Connection, upload: int) -> dict[str, Any] | None:
     row = conn.execute(
         select(Upload.id, Upload.file_name, Upload.status, Upload.detected_format, Upload.received_at,
@@ -196,14 +207,7 @@ def summary(conn: Connection, upload: int) -> dict[str, Any] | None:
             func.coalesce(func.sum(RowResult.amount).filter(RowResult.in_total), 0).label("total_amount"),
         ).where(RowResult.upload_id == upload)
     ).one()
-    reversed_answer = select(Resolution.id).where(
-        Resolution.id == Finding.resolution_id, Resolution.reversed_at.is_not(None)).exists()
-    # current: a held question not yet answered (or its answer taken back); any other
-    # statement made by no answer, or by one still in force (M-016).
-    current = case(
-        (Finding.severity == "held", or_(Finding.resolution_id.is_(None), reversed_answer)),
-        else_=or_(Finding.resolution_id.is_(None), ~reversed_answer),
-    )
+    current = current_finding()
     file_findings = conn.execute(
         select(Finding.code, Finding.severity, Finding.context, Finding.resolution_id, current.label("current"))
         .where(Finding.upload_id == upload, Finding.raw_row_id.is_(None)).order_by(Finding.id)

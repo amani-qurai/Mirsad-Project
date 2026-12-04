@@ -508,3 +508,38 @@ The read-only guest she asked for ("the read-only one for showing people", ANSWE
 **CSRF.** `SameSite=Lax` keeps the cookie off cross-site POSTs, and every change is a POST. A token-based defence, and limiting repeated sign-in attempts, go to the security review (M-026), before anything is hosted.
 
 **Tests** sign in as synthetic `rania` and `suha` accounts with a password made for the run. The suite now takes about 60 seconds instead of 28, because scrypt is slow on purpose. The hash is computed once per run, but each test's sign-in still verifies one.
+
+---
+
+## D-031 — The data quality report is per week, and lists every file in the order to open it
+
+**Decided:** 4 Dec 2026 · **By:** Amani, implemented with Claude Code · **Task:** M-017 (the report API; its screen comes with the frontend)
+
+**What Rania asked.** "Tell me which file to open first", and anything the system cannot resolve "on the screen, named and counted" (RANIA-MEETING). A file is read on its own (D-026). A Sunday is eleven files, so the report is per week: `GET /reports/weeks/{start}`. `GET /reports/weeks` lists the weeks files have arrived for, and **every upload whose name gave no week**, so none drops out of sight.
+
+**The order to open files**, most urgent first:
+
+| Order | Label | What it means |
+|---|---|---|
+| 1 | `unread` | Not read yet, or the job failed |
+| 2 | `unusable` | Read, but nothing in it could be used |
+| 3 | `held` | Money out of the branch total until a person answers |
+| 4 | `rejected` | Rows that cannot be used, each with its reason |
+| 5 | `questions` | Rows in the branch total, waiting on a product answer |
+| 6 | `warning` | Usable, but something needs a look |
+| 7 | `clean` | Nothing to do |
+| 8 | `copy` | Listed, counted once |
+
+Within one step, the file with the most money missing from the totals comes first. Product questions come after rejected rows because block one is about branch totals (PROJECT-PLAN §7.1): a product question does not change a branch total.
+
+**Every figure says what is missing from it**, in rows and in money: in the totals, held out of the totals, rejected, and in the totals but outside product figures. A row held only for its product is already in its branch total. Counting it as "held from totals" too was a mistake I made in the first version and caught on the real files: it made held money about ten times too large.
+
+**The branches that sent nothing that week are named**, not left to be noticed as a gap in a chart.
+
+**Only findings that still hold are shown.** An answered question is gone from the report, and a statement made by an answer that was taken back is gone too (M-016). An answer therefore moves its file down the list.
+
+**How dates were read is said once per file** (`dates_inferred_rows`). It is not counted with the warnings that need a person, as D-016 asked to revisit. `rows_needing_a_look` leaves it out. In the week's codes it is marked `informational` and listed last.
+
+**On the real files (week of 1 November):** Qalqilya first (held, ILS 116,731.15 waiting on VAT). Then nine files with rejected rows (29 rows, ILS 8,300.96 between them). Then Rafidia, which has only product questions. No branch missing. 135 rows need a look, apart from 3,257 rows whose dates were inferred.
+
+**New code, both locales:** `WEEK_NOT_FOUND` (404).
