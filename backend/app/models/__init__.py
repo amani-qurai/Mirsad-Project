@@ -118,6 +118,16 @@ class Upload(Base):
         CheckConstraint("period_end IS NULL OR period_start IS NULL OR period_end >= period_start", name="period_order"),
         CheckConstraint("duplicate_of_upload_id IS NULL OR duplicate_of_upload_id <> id", name="not_own_duplicate"),
         Index("ix_uploads_branch_id_sha256", "branch_id", "sha256"),  # is this file already here?
+        # D-008, in the schema (Imam's review of #15): a copy points at the same branch's same
+        # bytes, at an earlier upload; and a branch's bytes are counted by one read original.
+        UniqueConstraint("id", "branch_id", "sha256", name="uq_uploads_id_branch_id_sha256"),
+        ForeignKeyConstraint(
+            ["duplicate_of_upload_id", "branch_id", "sha256"], ["uploads.id", "uploads.branch_id", "uploads.sha256"],
+            name="fk_uploads_duplicate_of_upload_id_uploads", ondelete="RESTRICT",
+        ),
+        CheckConstraint("duplicate_of_upload_id IS NULL OR duplicate_of_upload_id < id", name="duplicate_of_earlier"),
+        Index("uq_uploads_one_read_original", "branch_id", "sha256", unique=True,
+              postgresql_where=text("status = 'read' AND duplicate_of_upload_id IS NULL")),
         CheckConstraint(_one_of("status", UPLOAD_STATUSES), name="status"),
         CheckConstraint(f"date_order IS NULL OR {_one_of('date_order', DATE_ORDERS)}", name="date_order"),
     )
@@ -139,7 +149,7 @@ class Upload(Base):
     period_start: Mapped[dt.date | None] = mapped_column(Date)  # the week the file covers (D-015)
     period_end: Mapped[dt.date | None] = mapped_column(Date)
     # Byte-identical to an earlier upload: kept, counted once (D-008).
-    duplicate_of_upload_id: Mapped[int | None] = mapped_column(ForeignKey("uploads.id", ondelete="RESTRICT"))
+    duplicate_of_upload_id: Mapped[int | None] = mapped_column(BigInteger)
     received_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # received → processing → read (rows stored, whatever they say) | failed (the job itself
     # broke; the file is kept and can be processed again). D-026.

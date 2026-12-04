@@ -89,11 +89,14 @@ def mark_failed(conn: Connection, upload: int) -> None:
 
 
 def earlier_copy(conn: Connection, branch: int, sha256: str, before: int) -> tuple[int, str] | None:
-    """The first upload of the same bytes for this branch, read and not itself a copy (D-008)."""
+    """The original of these bytes for this branch: the lowest id, read or not yet (D-008).
+
+    Anchored on the id, not on what has been read: uploads sent together may be read in
+    any order (the lock gives one at a time, not first come first served), and the answer
+    must not depend on which won it (Imam's review of #15)."""
     row = conn.execute(
         select(Upload.id, Upload.file_name)
-        .where(Upload.branch_id == branch, Upload.sha256 == sha256, Upload.id < before,
-               Upload.status == "read", Upload.duplicate_of_upload_id.is_(None))
+        .where(Upload.branch_id == branch, Upload.sha256 == sha256, Upload.id < before)
         .order_by(Upload.id).limit(1)
     ).one_or_none()
     return (row.id, row.file_name) if row else None
