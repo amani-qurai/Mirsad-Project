@@ -181,3 +181,143 @@ body:lang(ar) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+.page.narrow-wide {
+  max-inline-size: 44rem;
+}
+
+.nav {
+  display: flex;
+  gap: 1.25rem;
+  margin-inline-end: auto;
+  margin-inline-start: 2rem;
+}
+
+.nav a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.nav a:hover,
+.nav a:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.sent {
+  list-style: none;
+  margin-block: 1.5rem 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sent p {
+  margin-block: 0 0.5rem;
+}
+
+.file-name {
+  font-weight: 600;
+}
+
+.finding {
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border-inline-start: 4px solid var(--line);
+}
+
+.finding.held {
+  border-inline-start-color: var(--held);
+  background: var(--held-surface);
+}
+
+.finding.rejected {
+  border-inline-start-color: var(--danger);
+  background: var(--danger-surface);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.figures div {
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+}
+
+.figures div.held {
+  border-color: var(--held);
+  background: var(--held-surface);
+}
+
+.figures div.rejected {
+  border-color: var(--danger);
+  background: var(--danger-surface);
+}
+
+.figures dt {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.figures dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
+.button.secondary {
+  background: var(--surface);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+.picker:focus-within .button {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chosen {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  font-size: 0.9375rem;
+}
+
+/* The top bar wraps on a narrow window rather than breaking a link over two lines. */
+.topbar {
+  flex-wrap: wrap;
+}
+
+.nav a,
+.link-button {
+  white-space: nowrap;
+}
+
+@media (max-width: 56rem) {
+  .who .muted {
+    display: none;
+  }
+}
