@@ -1,4 +1,4 @@
-"""Answering a product question, and taking an answer back (M-014, D-027).
+"""Answering a question, and taking an answer back (M-014, D-027; M-016, D-028).
 
 Rania answers once: «this spelling is that product» or «it is a product we did not have».
 The answer goes into the catalogue, and then **every open product question is asked again
@@ -10,12 +10,21 @@ Taking an answer back removes it from the catalogue and asks the catalogue again
 the rows it had settled, and about rows later uploads matched through it. They become
 questions again, with a new finding; the old finding keeps the reversed answer as history.
 
-Both hold the ingest lock: an answer and an upload never change the catalogue at once.
+A branch's VAT (D-021) and a file's changed date format (D-016) are answered here too.
+Those answers change what a stored file means, so every file they touch is **read again
+from the bytes kept on arrival** (``_replay``), with the same ``report_file`` that read it
+the first time. Its amounts and which figures each row counts in are rewritten; its raw
+rows, findings and products are not. Taking such an answer back reads the files again
+without it, and they are held again.
+
+All hold the ingest lock: an answer and an upload never change the catalogue, or a
+branch's decisions, at once.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import Engine, text
@@ -24,8 +33,11 @@ from app.domain.arabic import normalise_for_matching
 from app.domain.matching import LOST_CHARACTER, Catalogue
 from app.errors import ErrorCode, MirsadError
 from app.pipeline.ingest import LOCK_KEY
+from app.pipeline.report import Decisions, report_file
+from app.pipeline.validate import Scope
 from app.repositories import catalogue as catalogue_repo
 from app.repositories import questions as repo
+from app.repositories import uploads as uploads_repo
 
 
 def question_key(spelling: str, code: str | None, finding_code: str) -> str:
@@ -89,6 +101,9 @@ def reverse(engine: Engine, resolution_id: int, by: str) -> None:
         answered = found
         if answered.reversed_at is not None:
             raise MirsadError(ErrorCode.RESOLUTION_ALREADY_REVERSED, {"id": resolution_id})
+        if answered.kind != "product":
+            _reverse_file_answer(conn, answered, by)
+            return
 
         catalogue = catalogue_repo.load_catalogue(conn)
         _forget(catalogue, answered.spelling, answered.product_code, answered.product_id)
@@ -118,6 +133,96 @@ def reverse(engine: Engine, resolution_id: int, by: str) -> None:
             if match.code is not None and row.raw_row_id not in settled:
                 repo.add_finding(conn, row.upload_id, row.raw_row_id, match.code, match.context)
         repo.refresh_severity(conn, {row.raw_row_id for row, _ in decided})
+
+
+def answer_vat(engine: Engine, *, branch: str, rate: Decimal, by: str) -> tuple[int, list[int]]:
+    """«Add VAT at ``rate`` to this branch's pre-VAT amounts», once for the branch (D-021).
+    Every held file of the branch is read again with VAT added; later files follow on
+    their own. Returns the answer and the files it read again."""
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": LOCK_KEY})
+        found = repo.branch_by_code(conn, branch)
+        if found is None:
+            raise MirsadError(ErrorCode.BRANCH_NOT_FOUND, {"branch": branch})
+        asked = repo.open_file_findings(conn, ErrorCode.FILE_AMOUNTS_EX_VAT, branch_id=found.id)
+        if not asked:
+            raise MirsadError(ErrorCode.VAT_QUESTION_NOT_OPEN, {"branch": branch})
+        resolution = repo.record_file_answer(conn, "vat", by, branch_id=found.id, vat_rate=rate)
+        repo.set_vat(conn, found.id, rate)
+        repo.settle(conn, [f.id for f in asked], resolution)
+        uploads = sorted({f.upload_id for f in asked})
+        for upload_id in uploads:
+            _replay(conn, upload_id)
+        return resolution, uploads
+
+
+def answer_date_format(engine: Engine, *, upload_id: int, by: str) -> int:
+    """«This file's new way of writing dates is right» (D-016). The dates stay as they were
+    read; the file stops waiting, and its rows count."""
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": LOCK_KEY})
+        upload = repo.upload_for_replay(conn, upload_id)
+        if upload is None:
+            raise MirsadError(ErrorCode.UPLOAD_NOT_FOUND, {"id": upload_id})
+        asked = repo.open_file_findings(conn, ErrorCode.FILE_DATE_FORMAT_CHANGED, upload_id=upload_id)
+        if not asked:
+            raise MirsadError(ErrorCode.DATE_FORMAT_QUESTION_NOT_OPEN, {"file": upload.file_name})
+        resolution = repo.record_file_answer(conn, "date_format", by, upload_id=upload_id,
+                                             date_order=upload.date_order)
+        repo.settle(conn, [f.id for f in asked], resolution)
+        _replay(conn, upload_id)
+        return resolution
+
+
+def _reverse_file_answer(conn: Any, answered: Any, by: str) -> None:
+    """Its findings reopen on their own (the answer is reversed); the files it touched,
+    including later files that followed it, are read again without it."""
+    touched = repo.uploads_decided_by(conn, answered.id)
+    repo.record_reversal(conn, answered.id, by)
+    if answered.kind == "vat":
+        repo.set_vat(conn, answered.branch_id, None)
+    for upload_id in touched:
+        _replay(conn, upload_id)
+
+
+def _replay(conn: Any, upload_id: int) -> None:
+    """Read a stored file again under the decisions in force now, and rewrite what they
+    change: each row's amount and which figures it counts in. Raw rows, findings and
+    products stay; a statement the new reading makes about the file is added."""
+    upload = repo.upload_for_replay(conn, upload_id)
+    if upload is None or upload.status != "read":
+        return
+    # The catalogue is consulted, never changed: every spelling in the file was seen on
+    # its first reading, and the products the rows have now are kept as they are.
+    catalogue = catalogue_repo.load_catalogue(conn)
+    decisions = Decisions(vat_added=uploads_repo.vat_decisions(conn))
+    report = report_file(bytes(upload.content), upload.file_name, None, None, catalogue, decisions,
+                         branch=upload.branch_code)
+    if report.file_code is not None:
+        return  # not read row by row the first time either
+
+    for finding in report.file_findings:
+        if finding.code is ErrorCode.FILE_AMOUNTS_EX_VAT:
+            if not repo.open_file_findings(conn, finding.code, upload_id=upload_id):
+                repo.add_finding(conn, upload_id, None, finding.code, finding.context)
+        elif finding.code is ErrorCode.FILE_VAT_ADDED:
+            if not repo.file_finding_in_force(conn, upload_id, finding.code):
+                repo.add_finding(conn, upload_id, None, finding.code, finding.context,
+                                 repo.vat_answer_in_force(conn, upload.branch_id))
+
+    held = repo.file_held(conn, upload_id)
+    rows = repo.rows_of(conn, upload_id)
+    for result in report.rows:
+        row = rows[result.line]
+        counts = not held and result.kept
+        has_product = row.product_id is not None
+        repo.set_figures(
+            conn, row.id, amount=result.amount,
+            in_total=counts and Scope.TOTAL in result.scope,
+            in_product=counts and has_product and Scope.PRODUCT in result.scope,
+            in_quantity=counts and has_product and Scope.QUANTITY in result.scope,
+        )
+    repo.refresh_severity(conn, {row.id for row in rows.values()})
 
 
 def _forget(catalogue: Catalogue, spelling: str, code: str | None, product: int) -> None:
@@ -162,7 +267,8 @@ def _ask_again(conn: Any, catalogue: Catalogue, asked: list[Any], resolution: in
 def queue(engine: Engine) -> dict[str, Any]:
     """Everything waiting on a person, named and counted (RANIA-MEETING: "on the screen,
     named and counted, never only in a log"). Product questions are grouped by what one
-    answer settles; the others are listed per file, to be answered with M-016."""
+    answer settles; the others are listed per file. A branch's VAT and a file's changed date
+format can be answered (M-016); the rest are listed, not yet answerable (D-028)."""
     with engine.connect() as conn:
         product_rows = repo.open_product_rows(conn)
         others = repo.open_other_questions(conn)
@@ -190,7 +296,8 @@ def queue(engine: Engine) -> dict[str, Any]:
         key=lambda q: (-q["rows"], q["spelling"] or ""),
     )
     other = [{"code": o.code, "upload_id": o.upload_id, "file_name": o.file_name, "branch": o.branch,
-              "rows": o.rows, "whole_file": o.whole_file, "answerable": False} for o in others]
+              "rows": o.rows, "whole_file": o.whole_file, "context": o.context,
+              "answerable": o.whole_file and o.code in repo.ANSWERABLE_FILE_CODES} for o in others]
     return {
         "counts": {"product_questions": len(products), "product_rows": sum(q["rows"] for q in products),
                    "other_questions": len(other)},

@@ -10,9 +10,9 @@ from decimal import Decimal
 from pathlib import PurePath
 from typing import Any
 
-from sqlalchemy import Connection, func, insert, select, update
+from sqlalchemy import Connection, case, func, insert, or_, select, update
 
-from app.models import Branch, Finding, RawRow, RowResult, Upload
+from app.models import Branch, Finding, RawRow, Resolution, RowResult, Upload
 
 
 def _json(value: Any) -> str:
@@ -169,8 +169,16 @@ def summary(conn: Connection, upload: int) -> dict[str, Any] | None:
             func.coalesce(func.sum(RowResult.amount).filter(RowResult.in_total), 0).label("total_amount"),
         ).where(RowResult.upload_id == upload)
     ).one()
+    reversed_answer = select(Resolution.id).where(
+        Resolution.id == Finding.resolution_id, Resolution.reversed_at.is_not(None)).exists()
+    # current: a held question not yet answered (or its answer taken back); any other
+    # statement made by no answer, or by one still in force (M-016).
+    current = case(
+        (Finding.severity == "held", or_(Finding.resolution_id.is_(None), reversed_answer)),
+        else_=or_(Finding.resolution_id.is_(None), ~reversed_answer),
+    )
     file_findings = conn.execute(
-        select(Finding.code, Finding.severity, Finding.context)
+        select(Finding.code, Finding.severity, Finding.context, Finding.resolution_id, current.label("current"))
         .where(Finding.upload_id == upload, Finding.raw_row_id.is_(None)).order_by(Finding.id)
     ).all()
     by_code = conn.execute(
@@ -186,6 +194,7 @@ def summary(conn: Connection, upload: int) -> dict[str, Any] | None:
         "period": {"start": iso(row.period_start), "end": iso(row.period_end)},
         "rows": {k: getattr(counts, k) for k in ("rows_in", "rows_kept", "rows_rejected", "rows_held", "rows_in_totals")},
         "total_amount": str(counts.total_amount),  # a decimal string: formatted by the interface (NN-4)
-        "file_findings": [{"code": c, "severity": s, "context": ctx} for c, s, ctx in file_findings],
+        "file_findings": [{"code": f.code, "severity": f.severity, "context": f.context,
+                           "resolution": f.resolution_id, "current": f.current} for f in file_findings],
         "row_findings": [{"code": c, "severity": s, "rows": n} for c, s, n in by_code],
     }

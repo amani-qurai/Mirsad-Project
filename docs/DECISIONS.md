@@ -417,3 +417,36 @@ PRs #2–#11 (planning docs, M-008, M-009, M-005, M-006, M-004, M-013, M-011, M-
 - **Any unforeseen failure leaves as `INTERNAL_ERROR`**, a code with both translations, never Starlette's English text (NN-6).
 
 **Revisit if:** Rania finds answering per spelling too slow on real volumes. Then a bulk answer («all these spellings are one product») is the next step, before any fuzzy matching.
+
+---
+
+## D-028 — A branch's VAT and a file's changed date format are answered once, and the file is read again
+
+**Decided:** 4 Dec 2026 · **By:** Amani, implemented with Claude Code · **Task:** M-016 (replay)
+
+**What the real files need.** On the 67 files, the held questions that are not about products are: Qalqilya's pre-VAT amounts (6 files, D-021), Ramallah's change of date format (1 file, D-016), and one file whose headers we do not recognise. No row-level held question other than products occurs. M-016 answers the first two. The headers question, and row-level answers (an ambiguous amount, date or discount), stay listed and marked not answerable. They need a person to give a value or a column, not a yes, and nothing in the real files needs them yet.
+
+**Two new kinds of answer, kept like product answers** (`resolutions.kind`): `vat` («add VAT at this rate to this branch's pre-VAT amounts», once per branch; the rate is suggested as 16% and may be changed) and `date_format` («this file's new way of writing dates is right», once per file). Each kind fills only its own columns (checked in the schema). Never deleted, never edited, reversed once, with who and when (migration 5).
+
+**Answering reads the stored file again** (`POST /queue/vat/answer`, `POST /queue/date-format/answer`). The same `report_file` that read the file the first time reads its kept bytes again under the decisions now in force. Each row's amount and the figures it counts in are rewritten. Its raw rows, findings and products are not, and the catalogue is consulted, never changed. The held finding is settled by the answer, and a VAT answer adds `FILE_VAT_ADDED` to each file, pointing at the answer.
+
+**Later files follow on their own.** The VAT decision is the branch's (`branches.vat_basis`), as in D-021. A later Qalqilya file gets VAT added and `FILE_VAT_ADDED`, also pointing at the answer.
+
+**Taking an answer back** (`POST /resolutions/{id}/reverse`, the same as for products) reads again every file the answer touched, including later files that followed it. They are held again, with their amounts as they arrived. A later file that never had the question gets it now. The branch goes back to `excluded_held`. A file statement made by a reversed answer is no longer current. Each upload's file findings now say whether they are `current`.
+
+**A file waiting on two answers counts after both.** Answering Qalqilya's VAT for a file whose dates also changed leaves it held until the dates are confirmed too.
+
+**A file is its branch's, whatever its name.** The VAT decision and the date-format comparison now use the branch the file was stored under, not only the one its name says. A Qalqilya file named «week 47.csv» was not following Qalqilya's VAT decision before.
+
+**Result on the 67 real files, through the API:**
+
+| Step | Rows in totals | Branch totals (ILS) |
+|---|---|---|
+| Uploaded | 20,921 | 8,933,974.44 (the CLI figure: the Jenin copy is counted once) |
+| VAT answered for Qalqilya | 22,585 | **9,644,231.40** (D-021's figure exactly) |
+| Ramallah's date format confirmed | 23,080 | 9,850,091.82 |
+| VAT answer taken back | 21,416 | 9,139,834.86 (= the line above minus Qalqilya's 710,256.96) |
+
+**New codes, both locales:** `VAT_QUESTION_NOT_OPEN`, `DATE_FORMAT_QUESTION_NOT_OPEN` (409), `BRANCH_NOT_FOUND` (404).
+
+**Revisit if:** a real file arrives with a row-level held question (an ambiguous amount or date). Then those answers come next, with the same replay.
