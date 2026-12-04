@@ -34,7 +34,8 @@ export default async function LocaleLayout({ children, params }: Props) {
   const t = await getTranslations("app");
   const account = await getTranslations("account");
   const nav = await getTranslations("nav");
-  const user = await currentUser();
+  // The bar is drawn even if the API is down; the page below says what failed.
+  const user = await currentUser().catch(() => null);
   return (
     <html lang={HTML_LANG[app]} dir={dirFor(app)} className={plex.variable}>
       <body>
@@ -47,6 +48,7 @@ export default async function LocaleLayout({ children, params }: Props) {
             {user && (
               <nav className="nav" aria-label={nav("label")}>
                 <Link href="/report">{nav("report")}</Link>
+                <Link href="/questions">{nav("questions")}</Link>
                 {user.role === "resolver" && <Link href="/upload">{nav("upload")}</Link>}
               </nav>
             )}

@@ -4,8 +4,9 @@ import { missingFromTotal, type Week, type WeekFile } from "../../../../src/api/
 import { apiGet, requireUser } from "../../../../src/api/server";
 import type { Branch } from "../../../../src/api/uploads";
 import { ErrorMessage } from "../../../../src/components/ErrorMessage";
+import { NameList } from "../../../../src/components/NameList";
 import { wordContext } from "../../../../src/context";
-import { formatCurrency, formatDate, formatList, formatNumber } from "../../../../src/format";
+import { formatCurrency, formatDate, formatNumber } from "../../../../src/format";
 import { Link } from "../../../../src/i18n/navigation";
 import { localeOf, type Locale } from "../../../../src/locale";
 
@@ -72,9 +73,13 @@ export default async function ReportWeek({ params }: Props) {
       </dl>
 
       <p className={week.branches_missing.length > 0 ? "notice held" : "notice"}>
-        {week.branches_missing.length > 0
-          ? t("missingBranches", { branches: formatList(locale, week.branches_missing.map(branchName)) })
-          : t("allBranchesSent")}
+        {week.branches_missing.length > 0 ? (
+          <>
+            {t("missingBranches")} <NameList locale={locale} names={week.branches_missing.map(branchName)} />
+          </>
+        ) : (
+          t("allBranchesSent")
+        )}
       </p>
 
       <h2>{t("openFirst")}</h2>

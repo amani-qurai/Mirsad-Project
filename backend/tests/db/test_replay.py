@@ -100,6 +100,7 @@ def test_a_changed_date_format_is_confirmed_once(client: TestClient, changed_dat
     assert query("SELECT sale_date::text FROM row_results ORDER BY raw_row_id")[-1] == ("2026-11-21",)
     [record] = client.get("/resolutions").json()
     assert (record["kind"], record["upload_id"], record["date_order"]) == ("date_format", changed_dates, "MDY")
+    assert record["file_name"].endswith(".csv") and record["product_name"] is None  # named, for the screen
 
     client.post(f"/resolutions/{resolution}/reverse", json={})
     assert state(client, changed_dates) == ("0", 0, 1, {"FILE_DATE_FORMAT_CHANGED": True})
