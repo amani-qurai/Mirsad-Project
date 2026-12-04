@@ -675,3 +675,21 @@ The time itself is not kept: block one counts days, and the raw row keeps the va
 **No chart in this task.** The ranked list is the shape the plan chose for the phone, and the `<Chart>` wrapper is M-019's. Custom comparison periods exist in the API (D-035) and are not offered on screen yet; the default, the same number of days before, is stated under the range.
 
 **On a phone** the top bar's links take a row of their own: with a fourth link the page scrolled sideways at 375 px.
+
+## D-037 — Every branch figure opens to the lines it came from, and they add up to it
+
+**Decided:** 6 Dec 2026 · **By:** the team, building M-021 (AC-5)
+
+`GET /aggregates/branches/{branch}/lines?start=&end=&part=&page=` and the screen `/dashboard/{branch}`. A branch's figure for a range has four parts a person can open: **counted** (`total`), **no product yet** (`outside_product`), **held**, **rejected**. On the branches screen the branch's name and total open the counted lines; each completeness sentence that is about lines (held, rejected, no product) opens those lines.
+
+**The same conditions add the figure up and list its lines** (`PARTS` in `repositories/aggregates.py`), so the two cannot drift apart. Checked on the real files: every part of every branch, for one week and for five, **88 of 88 equal**, count and sum.
+
+**Each line shows** its file and line number (where a person would look in the file, the header being line 1), its day and amount as read, why it is where it is, and **its cells exactly as they arrived**, beside the names its file gave them (NN-7). Empty cells are left out of that view; they are still stored.
+
+**A line held for its file says so.** Qalqilya's lines are held for the VAT question, which is asked once of the file, not of each line; without this the held lines showed no reason at all (found on the real files). The file's held and rejected reasons come first on each of its lines, marked "for the whole file".
+
+**A sum nobody could read is not ₪0.00.** When every rejected line has no readable amount (Jericho, 1–7 November), the screen says there is no sum to give, as D-036 does on the branches screen.
+
+**A page is 100 lines** (`LINES_PAGE_SIZE`); the count and the sum always cover every line. Lines run by day, then file, then line; lines with no readable date come last.
+
+**Not in this task:** opening the all-branches figure (it is the branches' figures added; each opens on its own), and a phone layout for the lines table, which scrolls inside its box at 375 px (the phone view is M-029, block two).

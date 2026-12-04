@@ -55,7 +55,56 @@ export type Line = {
   amount?: string;
   dates?: string[];
   branches?: string[];
+  /** The part of the figure these lines open to (M-021), when they are lines at all. */
+  part?: Part;
 };
+
+// ── A figure, opened to its lines (M-021, D-037) ─────────────────────────────────────
+
+export const PARTS = ["total", "outside_product", "held", "rejected"] as const;
+export type Part = (typeof PARTS)[number];
+
+export function isPart(value: unknown): value is Part {
+  return typeof value === "string" && (PARTS as readonly string[]).includes(value);
+}
+
+export type FigureLine = {
+  upload_id: number;
+  file_name: string;
+  line: number;
+  header: (string | null)[] | null;
+  cells: (string | number | null)[];
+  sale_date: string | null;
+  amount: string | null;
+  severity: "warning" | "held" | "rejected" | null;
+  in_total: boolean;
+  in_product: boolean;
+  unverified: boolean;
+  /** Why the line is where it is. `whole_file`: a reason given once for its file (VAT). */
+  findings: { code: string; severity: "warning" | "held" | "rejected"; whole_file: boolean }[];
+};
+
+export type FigureLines = {
+  branch: string;
+  period: Range;
+  part: Part;
+  rows: number;
+  amount: string;
+  rows_amount_unknown: number;
+  page: number;
+  pages: number;
+  lines: FigureLine[];
+};
+
+/** A line's cells beside the names its file gave them, empty cells left out: the line as a
+ * person would find it in the file. A cell beyond the header keeps its position as its name. */
+export function labelledCells(header: FigureLine["header"], cells: FigureLine["cells"]): { name: string; value: string }[] {
+  return cells.flatMap((cell, i) => {
+    if (cell === null || cell === "") return [];
+    const name = header?.[i];
+    return [{ name: name ? String(name) : `#${i + 1}`, value: String(cell) }];
+  });
+}
 
 const positive = (amount: string) => /[1-9]/.test(amount);
 
@@ -92,21 +141,21 @@ export function allLines(block: AllBlock): Line[] {
 
 function shared(c: Completeness): Line[] {
   const lines: Line[] = [];
-  if (c.held.rows > 0) lines.push({ key: "held", tone: "held", count: c.held.rows, amount: c.held.amount });
-  if (c.held.rows_date_unknown > 0) lines.push({ key: "heldDateUnknown", tone: "held", count: c.held.rows_date_unknown });
+  if (c.held.rows > 0) lines.push({ key: "held", tone: "held", count: c.held.rows, amount: c.held.amount, part: "held" });
+  if (c.held.rows_date_unknown > 0) lines.push({ key: "heldDateUnknown", tone: "held", count: c.held.rows_date_unknown, part: "held" });
   if (c.files_unread > 0) lines.push({ key: "filesUnread", tone: "rejected", count: c.files_unread });
   if (c.files_unusable > 0) lines.push({ key: "filesUnusable", tone: "rejected", count: c.files_unusable });
   // Rejected lines with an amount, and those without one, each counted once: "3 lines worth
   // ₪0.00" would say the amount is known to be nothing.
   const withAmount = c.rejected.rows - c.rejected.rows_amount_unknown;
   if (withAmount > 0) {
-    lines.push({ key: "rejected", tone: "rejected", count: withAmount, amount: c.rejected.amount });
+    lines.push({ key: "rejected", tone: "rejected", count: withAmount, amount: c.rejected.amount, part: "rejected" });
   }
   if (c.rejected.rows_amount_unknown > 0) {
-    lines.push({ key: "rejectedAmountUnknown", tone: "rejected", count: c.rejected.rows_amount_unknown });
+    lines.push({ key: "rejectedAmountUnknown", tone: "rejected", count: c.rejected.rows_amount_unknown, part: "rejected" });
   }
   if (c.outside_product.rows > 0) {
-    lines.push({ key: "outsideProduct", tone: "muted", count: c.outside_product.rows, amount: c.outside_product.amount });
+    lines.push({ key: "outsideProduct", tone: "muted", count: c.outside_product.rows, amount: c.outside_product.amount, part: "outside_product" });
   }
   if (c.files_without_returns > 0) lines.push({ key: "noReturns", tone: "muted", count: c.files_without_returns });
   return lines;

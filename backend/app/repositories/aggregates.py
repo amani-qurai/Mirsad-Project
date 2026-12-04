@@ -10,7 +10,7 @@ from sqlalchemy import Connection, Date, Numeric, and_, cast, func, or_, select
 
 from app.config import TIME_ZONE
 from app.errors import ErrorCode, Severity
-from app.models import Branch, Finding, RowResult, Upload
+from app.models import Branch, Finding, RawRow, RowResult, Upload
 from app.repositories.uploads import current_finding, unverified_source
 
 
@@ -36,29 +36,44 @@ def _spans() -> Any:
     )
 
 
+# The parts of a branch figure a person can open (M-021): what is counted, and each thing
+# missing from it. The same conditions add the figure up and list its lines, so the lines
+# always add up to the figure.
+PARTS = ("total", "outside_product", "held", "rejected")
+
+
+def _part(name: str) -> Any:
+    return {
+        "total": RowResult.in_total,
+        "outside_product": and_(RowResult.in_total, ~RowResult.in_product),
+        "held": and_(RowResult.severity == Severity.HELD.value, ~RowResult.in_total),
+        "rejected": RowResult.severity == Severity.REJECTED.value,
+    }[name]
+
+
+def _in_range(spans: Any, start: dt.date, end: dt.date) -> Any:
+    """A row with a date belongs to the range by its date. A row whose date could not be
+    read (an ambiguous or missing date, held or rejected) is placed by its file: it may
+    belong to any day the file covers, so it is stated for every range the file touches."""
+    dated = RowResult.sale_date.between(start, end)
+    undated = and_(RowResult.sale_date.is_(None), spans.c.first <= end, spans.c.last >= start)
+    return or_(dated, undated)
+
+
 def rows(conn: Connection, start: dt.date, end: dt.date) -> list[Any]:
     """Per branch, and per verified or hand-recorded source: what is in the total, and
-    what is missing from it.
-
-    A row with a date belongs to the range by its date. A row whose date could not be
-    read (an ambiguous or missing date, held or rejected) is placed by its file: it may
-    belong to any day the file covers, so it is stated for every range the file touches.
-    """
+    what is missing from it."""
     spans = _spans()
     zero = cast(0, Numeric(14, 2))
     money = lambda condition: func.coalesce(func.sum(RowResult.amount).filter(condition), zero)  # noqa: E731
     count = lambda condition: func.count().filter(condition)  # noqa: E731
-    dated = RowResult.sale_date.between(start, end)
-    undated = and_(RowResult.sale_date.is_(None), spans.c.first <= end, spans.c.last >= start)
-    held_out = and_(RowResult.severity == Severity.HELD.value, ~RowResult.in_total)
-    rejected = RowResult.severity == Severity.REJECTED.value
-    outside_product = and_(RowResult.in_total, ~RowResult.in_product)
+    total, outside_product, held_out, rejected = (_part(p) for p in PARTS)
     unverified = unverified_source().label("unverified")
     return conn.execute(
         select(
             RowResult.branch_id, unverified,
-            count(RowResult.in_total).label("rows"),
-            money(RowResult.in_total).label("total"),
+            count(total).label("rows"),
+            money(total).label("total"),
             count(outside_product).label("outside_product_rows"),
             money(outside_product).label("outside_product"),
             count(held_out).label("held_rows"),
@@ -71,8 +86,52 @@ def rows(conn: Connection, start: dt.date, end: dt.date) -> list[Any]:
         )
         .join(Upload, Upload.id == RowResult.upload_id)
         .join(spans, spans.c.upload_id == Upload.id)
-        .where(or_(dated, undated))
+        .where(_in_range(spans, start, end))
         .group_by(RowResult.branch_id, unverified)
+    ).all()
+
+
+def branch_id(conn: Connection, code: str) -> int | None:
+    return conn.execute(select(Branch.id).where(Branch.code == code)).scalar_one_or_none()
+
+
+def lines(conn: Connection, branch: int, start: dt.date, end: dt.date, part: str,
+          limit: int, offset: int) -> tuple[Any, list[Any]]:
+    """The lines behind one part of a branch figure, each with its file, its line number,
+    the cells exactly as they arrived (NN-7), and why it is where it is. Returns how many
+    there are and what they add up to, then one page of them."""
+    spans = _spans()
+    where = and_(RowResult.branch_id == branch, _part(part), _in_range(spans, start, end))
+    summary = conn.execute(
+        select(func.count().label("rows"),
+               func.coalesce(func.sum(RowResult.amount), cast(0, Numeric(14, 2))).label("amount"),
+               func.count().filter(RowResult.amount.is_(None)).label("rows_amount_unknown"))
+        .join(Upload, Upload.id == RowResult.upload_id)
+        .join(spans, spans.c.upload_id == Upload.id)
+        .where(where)
+    ).one()
+    found = conn.execute(
+        select(RowResult.raw_row_id, RowResult.upload_id, Upload.file_name, Upload.header, RawRow.line,
+               RawRow.cells, RowResult.sale_date, RowResult.amount, RowResult.severity, RowResult.in_total,
+               RowResult.in_product, unverified_source().label("unverified"))
+        .join(Upload, Upload.id == RowResult.upload_id)
+        .join(spans, spans.c.upload_id == Upload.id)
+        .join(RawRow, RawRow.id == RowResult.raw_row_id)
+        .where(where)
+        .order_by(RowResult.sale_date.asc().nulls_last(), Upload.id, RawRow.line)
+        .limit(limit).offset(offset)
+    ).all()
+    return summary, found
+
+
+def line_findings(conn: Connection, raw_row_ids: list[int]) -> list[Any]:
+    """The findings that still hold on these lines: why each is where it is."""
+    if not raw_row_ids:
+        return []
+    return conn.execute(
+        select(Finding.raw_row_id, Finding.code, Finding.severity)
+        .where(Finding.raw_row_id.in_(raw_row_ids), current_finding())
+        .order_by(Finding.raw_row_id, Finding.id)
     ).all()
 
 
