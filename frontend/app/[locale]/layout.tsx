@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { currentUser } from "../../src/api/server";
 import { LocaleSwitch } from "../../src/components/LocaleSwitch";
+import { SignOutButton } from "../../src/components/SignOutButton";
 import { Link } from "../../src/i18n/navigation";
 import { routing } from "../../src/i18n/routing";
 import { HTML_LANG, dirFor, localeOf } from "../../src/locale";
@@ -29,6 +31,8 @@ export default async function LocaleLayout({ children, params }: Props) {
   setRequestLocale(locale);
   const app = localeOf(locale);
   const t = await getTranslations("app");
+  const account = await getTranslations("account");
+  const user = await currentUser();
   return (
     <html lang={HTML_LANG[app]} dir={dirFor(app)}>
       <body>
@@ -37,7 +41,16 @@ export default async function LocaleLayout({ children, params }: Props) {
             <Link href="/" className="brand">
               {t("name")}
             </Link>
-            <LocaleSwitch />
+            <div className="topbar-end">
+              {user && (
+                <span className="who">
+                  <bdi>{user.display_name}</bdi>
+                  <span className="muted"> · {account(`roles.${user.role}`)}</span>
+                </span>
+              )}
+              {user && <SignOutButton />}
+              <LocaleSwitch />
+            </div>
           </header>
           {children}
         </NextIntlClientProvider>

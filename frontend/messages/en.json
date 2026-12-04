@@ -4,7 +4,22 @@
     "description": "Branch sales as they arrived, with what we could not verify."
   },
   "home": {
-    "title": "Branch reports"
+    "title": "Branch reports",
+    "welcome": "Hello, {name}."
+  },
+  "signIn": {
+    "title": "Sign in",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in",
+    "working": "Signing in…"
+  },
+  "account": {
+    "signOut": "Sign out",
+    "roles": {
+      "resolver": "uploads files and answers questions",
+      "owner": "reads everything; answers are Rania's"
+    }
   },
   "locale": {
     "switch": "العربية"

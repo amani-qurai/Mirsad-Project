@@ -566,3 +566,22 @@ Within one step, the file with the most money missing from the totals comes firs
 **On the real files (week of 1 November):** Qalqilya first (held, ILS 116,731.15 waiting on VAT). Then nine files with rejected rows (29 rows, ILS 8,300.96 between them). Then Rafidia, which has only product questions. No branch missing. 135 rows need a look, apart from 3,257 rows whose dates were inferred.
 
 **New code, both locales:** `WEEK_NOT_FOUND` (404).
+
+## D-032 — Rania's screens reach the API through the web server, and ship one task per PR
+
+**Decided:** 4 Dec 2026 · **By:** the team, building the block-one screens
+
+**The browser never calls the API directly.** It calls `/api/…` on the web server, which passes the request to the API (`API_URL`, read at run time) with only the cookie, the body and its type, and passes back the status, body and `Set-Cookie`. Pages drawn on the server call the API the same way, with the browser's cookie.
+
+**Why:** one origin. The session cookie (D-030) stays first-party, HttpOnly and `SameSite=Lax` with no CORS rules to get wrong, and the API's port is never exposed. If the API cannot be reached, the browser gets `INTERNAL_ERROR` — a code, worded by the interface, never a proxy's English page (NN-6).
+
+**Each screen ships under the task that owns it**, as its own stacked PR on the M-017 API branch, with M-002's i18n foundation merged in (#13 is not yet merged into the chain):
+
+| Screen | Task |
+|---|---|
+| Sign in, sign out, who is signed in | M-007 |
+| Upload a week's files | M-008 |
+| The weekly data quality report | M-017 |
+| The questions to answer | M-015 |
+
+**Local note:** the cookie is `Secure`. Chrome and Firefox accept it on `http://localhost`; Safari does not, so a local Safari run needs `MIRSAD_INSECURE_COOKIES=1` on the API. Production is HTTPS (ADR-0002), where nothing changes.
