@@ -159,6 +159,7 @@ class ClosedDay(Base):
         # A yearly span stays inside one year, so it can be moved to any year whole.
         CheckConstraint("NOT every_year OR EXTRACT(YEAR FROM ends_on) = EXTRACT(YEAR FROM starts_on)",
                         name="every_year_within_a_year"),
+        CheckConstraint("(withdrawn_at IS NULL) = (withdrawn_by IS NULL)", name="withdrawn_with_who"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -169,6 +170,11 @@ class ClosedDay(Base):
     kind: Mapped[str] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)  # as a person would say it: «عيد الميلاد»
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Who added it (M-031); None: from the client's own letters, in a migration.
+    created_by: Mapped[str | None] = mapped_column(Text)
+    # Taken back: the row stays, and the figures stop reading it (D-040).
+    withdrawn_by: Mapped[str | None] = mapped_column(Text)
+    withdrawn_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Product(Base):
