@@ -717,3 +717,21 @@ The time itself is not kept: block one counts days, and the raw row keeps the va
 **A holiday or closure on record is not a trading day**, so it is neither a missing day nor part of the hours (D-038). Each figure's `days.closed` names the days and why, and the branches screen says so: "Closed for عيد الميلاد, 2 trading days, not counted as missing". A holiday not yet on record still counts as a day with no file: the comparison is withheld, never computed against it (D-035).
 
 **Checked:** 20–26 December 2025, Bethlehem: four days with no file and two closed for Christmas (the 26th is a Friday), where before it showed six days missing.
+
+## D-040 — A closure can be added weeks later, every figure redraws, and nothing is deleted
+
+**Decided:** 6 Dec 2026 · **By:** the team, building M-031
+
+"I need to be able to add a closure afterwards, sometimes weeks afterwards, and have the comparisons recalculate" (CLIENT-REPLY-002).
+
+**`/closures`** («الإغلاقات» / "Closures"): add a holiday or closure for one branch or every branch, from a day to a day, with a name, optionally every year. `POST /closures`, `POST /closures/{id}/withdraw`, `GET /closures`.
+
+**Recalculation is not a job.** Every figure is worked out from the record each time it is read (D-035), so a closure added in February redraws October's figures and comparisons on the next page load: its days stop being trading days, stop being "days without a file", and leave the hours (D-038, D-039).
+
+**Nothing is deleted.** A closure entered by mistake is **withdrawn**: the row stays, with who withdrew it and when (migration 0011: `created_by`, `withdrawn_by`, `withdrawn_at`), and the figures stop reading it. The seeded Christmas shows "from the client's own letters" as its author.
+
+**Either role may add or withdraw one** — a departure from D-030, where only Rania decides. A closure is a fact about the shop, not a judgement about the data, and Suha is the one who learns of it: "It happens, and it will happen again, and I do not get notice." Each is on record under the name of whoever added it.
+
+**What it does not do yet.** Jenin's week in the tests still shows −90% after the closure is added, now with "closed 4 days for roads closed" beside it. Marking that comparison as unfair, hours against hours, is M-022.
+
+**New codes, both locales:** `CLOSURE_NOT_FOUND` (404), `CLOSURE_ALREADY_WITHDRAWN` (409).

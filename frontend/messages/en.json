@@ -8,7 +8,8 @@
     "upload": "Upload files",
     "report": "Weekly report",
     "questions": "Questions",
-    "dashboard": "Branches"
+    "dashboard": "Branches",
+    "closures": "Closures"
   },
   "home": {
     "title": "Branch reports"
@@ -143,6 +144,44 @@
     "unknownAmount": "Amount unreadable",
     "summaryNoAmount": "{count, plural, one {# line} other {# lines}} that could not be used, each with its reason. None has a readable amount, so there is no sum to give.",
     "wholeFile": "(for the whole file)"
+  },
+  "closures": {
+    "title": "Holidays and closures",
+    "hint": "Days a branch did not trade. Add one when you learn of it, weeks later if need be: every figure and comparison over those days redraws at once, and the day is no longer counted as missing.",
+    "addTitle": "Add a holiday or closure",
+    "addHint": "Nothing here is ever deleted. A closure entered by mistake can be withdrawn; it stays on record.",
+    "branch": "Branch",
+    "everyBranch": "Every branch",
+    "kind": "Kind",
+    "kinds": {
+      "closure": "Closure",
+      "holiday": "Holiday"
+    },
+    "from": "From",
+    "to": "To",
+    "name": "What it was",
+    "namePlaceholder": "Roads closed, Eid al-Fitr …",
+    "everyYear": "The same dates every year",
+    "everyYearShort": "Every year",
+    "datesBackwards": "The last day is before the first.",
+    "add": "Add",
+    "added": "Added. The figures now count it.",
+    "working": "Working…",
+    "recordTitle": "On record",
+    "none": "No holidays or closures yet.",
+    "colWhat": "What",
+    "colWhere": "Where",
+    "colDays": "Days",
+    "colBy": "Added by",
+    "colState": "State",
+    "span": "{start} to {end}",
+    "fromClient": "From the client's own letters",
+    "inForce": "In force",
+    "withdrawnBy": "Withdrawn by {name}, {date}",
+    "withdraw": "Withdraw",
+    "withdrawConfirm": "Withdraw it? The figures will count these days as trading days again.",
+    "withdrawYes": "Yes, withdraw",
+    "cancel": "Cancel"
   },
   "report": {
     "title": "Weekly report",
@@ -326,6 +365,8 @@
     "UPLOAD_NOT_FOUND": "There is no uploaded file number {id}.",
     "WEEK_NOT_FOUND": "No file has arrived for the week starting {week}.",
     "RANGE_INVALID": "The range starts on {start}, after it ends on {end}.",
+    "CLOSURE_NOT_FOUND": "No closure numbered {closure} is on record.",
+    "CLOSURE_ALREADY_WITHDRAWN": "That closure was already withdrawn. Nothing changed.",
     "QUESTION_NOT_OPEN": "There is no open question about {spelling}. It may have just been answered; refresh the list.",
     "VAT_QUESTION_NOT_OPEN": "No file from {branch} is waiting for a VAT decision. It may have just been answered; refresh the list.",
     "DATE_FORMAT_QUESTION_NOT_OPEN": "{file} is not waiting for its date format to be confirmed. It may have just been answered; refresh the list.",

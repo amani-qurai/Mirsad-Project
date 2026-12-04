@@ -36,7 +36,9 @@ def closures(conn: Connection) -> dict[int | None, list[Closed]]:
     """Holidays and closures on record (M-032), by branch; None: every branch's."""
     c = ClosedDay
     found: dict[int | None, list[Closed]] = {}
-    for r in conn.execute(select(c.branch_id, c.starts_on, c.ends_on, c.kind, c.name, c.every_year).order_by(c.id)):
+    rows = conn.execute(select(c.branch_id, c.starts_on, c.ends_on, c.kind, c.name, c.every_year)
+                        .where(c.withdrawn_at.is_(None)).order_by(c.id))
+    for r in rows:
         found.setdefault(r.branch_id, []).append(Closed(r.starts_on, r.ends_on, r.kind, r.name, r.every_year))
     return found
 

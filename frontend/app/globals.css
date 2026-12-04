@@ -1421,3 +1421,37 @@ section[id] {
 .figure-lines td:nth-child(4) {
   min-inline-size: 11rem;
 }
+
+/* ── Holidays and closures (M-031) ─────────────────────────────────────────────────── */
+
+.closure-form h2 {
+  margin-block-start: 0;
+}
+
+.closure-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem 1rem;
+  margin-block: 0.75rem;
+}
+
+.closure-fields .wide {
+  grid-column: 1 / -1;
+}
+
+.closure-fields input:not([type="checkbox"]),
+.closure-fields select {
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  font: inherit;
+  background: var(--surface);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  grid-column: 1 / -1;
+}
