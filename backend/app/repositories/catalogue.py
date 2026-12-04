@@ -42,7 +42,12 @@ def load_catalogue(conn: Connection) -> Catalogue:
 
 
 def save_catalogue(conn: Connection, catalogue: Catalogue) -> None:
-    """Write back what the catalogue knows now. New products first: the rest point at them."""
+    """Write back what the catalogue knows now. New products first: the rest point at them.
+
+    Spellings, keys and a product's codes are written **as they are now**, not merged: a
+    reversed answer removes its spelling from the catalogue, and the tables must forget it
+    too, or the next upload matches by an answer nobody stands behind (M-014). The answer
+    itself stays on record in ``resolutions``; these tables are state, not history."""
     if catalogue.products:
         conn.execute(
             insert(Product).on_conflict_do_nothing(index_elements=["id"]),
@@ -51,21 +56,17 @@ def save_catalogue(conn: Connection, catalogue: Catalogue) -> None:
         # Ids were given by the catalogue; keep the sequence past them.
         conn.execute(text("SELECT setval(pg_get_serial_sequence('products', 'id'), :n)"),
                      {"n": max(catalogue.products)})
-        codes = [{"product_id": p.id, "code": c} for p in catalogue.products.values() for c in p.codes]
-        if codes:
-            conn.execute(insert(ProductCode).on_conflict_do_nothing(), codes)
+    conn.execute(delete(ProductCode))
+    codes = [{"product_id": p.id, "code": c} for p in catalogue.products.values() for c in p.codes]
+    if codes:
+        conn.execute(insert(ProductCode), codes)
+    conn.execute(delete(ProductSpelling))
     if catalogue.spellings:
-        stmt = insert(ProductSpelling)
-        conn.execute(
-            stmt.on_conflict_do_update(index_elements=["spelling"], set_={"product_id": stmt.excluded.product_id}),
-            [{"spelling": s, "product_id": p} for s, p in catalogue.spellings.items()],
-        )
+        conn.execute(insert(ProductSpelling),
+                     [{"spelling": s, "product_id": p} for s, p in catalogue.spellings.items()])
+    conn.execute(delete(ProductKey))
     if catalogue.keys:
-        stmt = insert(ProductKey)
-        conn.execute(
-            stmt.on_conflict_do_update(index_elements=["key"], set_={"product_id": stmt.excluded.product_id}),
-            [{"key": k, "product_id": p} for k, p in catalogue.keys.items()],
-        )
+        conn.execute(insert(ProductKey), [{"key": k, "product_id": p} for k, p in catalogue.keys.items()])
     if catalogue.code_owner:
         conn.execute(
             insert(CodeOwner).on_conflict_do_nothing(),

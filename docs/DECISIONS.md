@@ -409,4 +409,11 @@ PRs #2–#11 (planning docs, M-008, M-009, M-005, M-006, M-004, M-013, M-011, M-
 
 **Migration 4:** `resolutions`; `findings.resolution_id`; `row_results.product_spelling` and `product_code` (the name and code as validation read them, so an answer finds its rows). No downgrade.
 
+**Changed after Imam's review of #16** (67 real files through the API):
+- **A question is a spelling with the code its rows arrived with.** One spelling under several codes was one question whose number (487 rows) was not what its answer moved (33). Now each code is its own question, the answer names it by spelling and `product_code`, and it settles exactly that question's rows, returning `rows_settled`. The number beside a question is the number that moves. Rows of the same spelling under another code stay their own question, even where the catalogue would now match them: Rania answers what she sees.
+- **Reversing never invents a product.** The reversal wrote a product id the tables did not have yet (a 500). Products are now saved before any row refers to them, in answers and in reversals, and a reversed spelling becomes a question again, with the product it was answered as for its candidate, instead of quietly becoming a new product.
+- **A reversed answer is forgotten by the stored catalogue too.** Found while testing the above: saving merged the catalogue into the tables, so a reversed spelling stayed and the next upload matched by an answer nobody stood behind. Spellings, keys and codes are now written as they are.
+- **`product_id` on the way out and in.** Candidates are `{product_id, name}`. The answer takes `product_id` or `new_product: true`, exactly one; a missing `product_id` is a `REQUEST_INVALID`, never read as «new».
+- **Any unforeseen failure leaves as `INTERNAL_ERROR`**, a code with both translations, never Starlette's English text (NN-6).
+
 **Revisit if:** Rania finds answering per spelling too slow on real volumes. Then a bulk answer («all these spellings are one product») is the next step, before any fuzzy matching.

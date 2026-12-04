@@ -10,9 +10,10 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, StringConstraints
 
 from app.db import engine
+from app.errors import ErrorCode, MirsadError
 from app.pipeline import resolve
 from app.repositories import questions as repo
 
@@ -23,9 +24,15 @@ Person = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, m
 
 
 class ProductAnswer(BaseModel):
+    """Names the question as the queue shows it (spelling and the code the rows arrived
+    with), and answers it: ``product_id``, or ``new_product: true``, exactly one. A missing
+    product_id is never read as «new»: the destructive reading is never the default for a
+    field that was not sent (Imam's review of #16)."""
+
     spelling: Annotated[str, StringConstraints(min_length=1)]
-    product_code: str | None = None  # for a name/code conflict: the code it arrived with
-    product_id: int | None = Field(default=None, description="None: a product we did not have")
+    product_code: str | None = None
+    product_id: int | None = None
+    new_product: bool = False
     by: Person
 
 
@@ -40,10 +47,12 @@ def get_queue() -> dict[str, Any]:
 
 @router.post("/queue/products/answer", status_code=201)
 def answer_product(body: ProductAnswer) -> dict[str, Any]:
-    resolution = resolve.answer_product(
+    if (body.product_id is None) == (not body.new_product):
+        raise MirsadError(ErrorCode.REQUEST_INVALID, {"fields": "product_id, new_product"})
+    resolution, settled = resolve.answer_product(
         engine(), spelling=body.spelling, code=body.product_code, product_id=body.product_id, by=body.by
     )
-    return {"resolution": resolution}
+    return {"resolution": resolution, "rows_settled": settled}
 
 
 @router.post("/resolutions/{resolution_id}/reverse")

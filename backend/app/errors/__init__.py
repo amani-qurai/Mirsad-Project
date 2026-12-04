@@ -42,6 +42,7 @@ class ErrorCode(StrEnum):
     RESOLUTION_NOT_FOUND = "RESOLUTION_NOT_FOUND"
     RESOLUTION_ALREADY_REVERSED = "RESOLUTION_ALREADY_REVERSED"
     REQUEST_INVALID = "REQUEST_INVALID"
+    INTERNAL_ERROR = "INTERNAL_ERROR"
     # ── Row level ───────────────────────────────────────────────────────────
     ROW_MISSING_DATE = "ROW_MISSING_DATE"
     ROW_MISSING_AMOUNT = "ROW_MISSING_AMOUNT"
@@ -108,6 +109,7 @@ SEVERITY: dict[ErrorCode, Severity] = {
     ErrorCode.RESOLUTION_NOT_FOUND: Severity.REJECTED,
     ErrorCode.RESOLUTION_ALREADY_REVERSED: Severity.REJECTED,
     ErrorCode.REQUEST_INVALID: Severity.REJECTED,
+    ErrorCode.INTERNAL_ERROR: Severity.REJECTED,
     ErrorCode.FILE_VAT_ADDED: Severity.WARNING,
     # Jenin's amounts are before discount; the file's own discount column is deducted.
     ErrorCode.FILE_DISCOUNT_DEDUCTED: Severity.WARNING,

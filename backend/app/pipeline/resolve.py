@@ -39,20 +39,33 @@ def question_key(spelling: str, code: str | None, finding_code: str) -> str:
     return f"key:{normalise_for_matching(spelling)}"
 
 
-def answer_product(engine: Engine, *, spelling: str, code: str | None, product_id: int | None, by: str) -> int:
-    """Record the answer and apply it. ``product_id`` None: a product we did not have."""
+def question_group(spelling: str, code: str | None, finding_code: str) -> str:
+    """One question in the queue: what one answer settles, **with the code the rows arrived
+    with**. The answer accepts that code, so every row of the group settles, and the number
+    shown beside the question is the number that moves (Imam's review of #16: a question
+    across codes showed 487 rows and its answer moved 33)."""
+    key = question_key(spelling, code, finding_code)
+    return key if key.startswith("conflict:") else f"{key}␟{code or ''}"
+
+
+def answer_product(engine: Engine, *, spelling: str, code: str | None, product_id: int | None,
+                   by: str) -> tuple[int, int]:
+    """Record the answer and apply it to the question's rows. ``product_id`` None: a product
+    we did not have. Returns the answer and the number of rows it settled."""
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": LOCK_KEY})
         open_rows = repo.open_product_rows(conn)
-        asked = [r for r in open_rows if r.product_spelling == spelling and (code is None or r.product_code == code)]
-        if not asked:
+        named = next((r for r in open_rows if r.product_spelling == spelling and r.product_code == code), None)
+        if named is None:
             raise MirsadError(ErrorCode.QUESTION_NOT_OPEN, {"spelling": spelling})
+        group = question_group(spelling, code, named.code)
+        asked = [r for r in open_rows
+                 if question_group(r.product_spelling or "", r.product_code, r.code) == group]
         catalogue = catalogue_repo.load_catalogue(conn)
         # She answers having seen the code the name arrived with, so the answer accepts that
         # pairing too. Otherwise «a new product» for a name whose code belongs to another
         # product would at once become a name/code conflict and ask her again.
-        codes = {r.product_code for r in asked}
-        pairing = code if code is not None else (next(iter(codes)) if len(codes) == 1 else None)
+        pairing = code
         if product_id is None:
             product_id, created = catalogue.confirm_new(spelling, pairing), True
         elif product_id not in catalogue.products:
@@ -63,9 +76,8 @@ def answer_product(engine: Engine, *, spelling: str, code: str | None, product_i
         catalogue_repo.save_catalogue(conn, catalogue)  # a new product exists before it is referred to
         resolution = repo.record_answer(conn, spelling=spelling, code=pairing, product_id=product_id,
                                         created_product=created, by=by)
-        _ask_again(conn, catalogue, open_rows, resolution)
-        catalogue_repo.save_catalogue(conn, catalogue)
-        return resolution
+        settled = _ask_again(conn, catalogue, asked, resolution)
+        return resolution, settled
 
 
 def reverse(engine: Engine, resolution_id: int, by: str) -> None:
@@ -85,54 +97,66 @@ def reverse(engine: Engine, resolution_id: int, by: str) -> None:
         # The rows this answer decided: those it settled, and those uploads read after it
         # matched through it (same question, same product).
         settled = repo.findings_settled_by(conn, resolution_id)
-        kind = ErrorCode.PRODUCT_NAME_CONFLICT.value if answered.product_code else ""
+        # Every answer now carries the code its rows arrived with, so the code no longer says
+        # whether the question was a conflict; the findings it settled do.
+        kind = ErrorCode.PRODUCT_NAME_CONFLICT.value if repo.asked_as_conflict(conn, resolution_id) else ""
         key = question_key(answered.spelling, answered.product_code, kind)
-        touched: set[int] = set()
+        decided = []
         for row in repo.rows_with_product(conn, answered.product_id):
             read_after = row.processed_at is not None and row.processed_at >= answered.decided_at
             same_question = (row.product_spelling is not None
                              and question_key(row.product_spelling, row.product_code, kind) == key)
-            if row.raw_row_id not in settled and not (read_after and same_question):
-                continue
-            match = catalogue.match(row.product_spelling, row.product_code)
+            if row.raw_row_id in settled or (read_after and same_question):
+                decided.append((row, catalogue.match(row.product_spelling or "", row.product_code)))
+        # Whatever the catalogue now knows exists in the tables before any row refers to it
+        # (Imam's review of #16: a reversal crashed writing a product id not saved yet).
+        catalogue_repo.save_catalogue(conn, catalogue)
+        for row, match in decided:
             repo.set_product(conn, row.raw_row_id, match.product)
             # A row this answer settled reopens its own finding (its answer is reversed now);
             # a row matched later through the answer never had one, so it gets one.
             if match.code is not None and row.raw_row_id not in settled:
                 repo.add_finding(conn, row.upload_id, row.raw_row_id, match.code, match.context)
-            touched.add(row.raw_row_id)
-        repo.refresh_severity(conn, touched)
-        catalogue_repo.save_catalogue(conn, catalogue)
+        repo.refresh_severity(conn, {row.raw_row_id for row, _ in decided})
 
 
 def _forget(catalogue: Catalogue, spelling: str, code: str | None, product: int) -> None:
     """Undo what ``confirm`` added. A product the answer created stays (rows may point at
-    it, and products are never deleted); it is simply no longer reached by this spelling."""
+    it, and products are never deleted); it is simply no longer reached by this spelling.
+
+    The spelling becomes a question again, with the product it was answered as for its
+    candidate, so this file and later ones ask about it, rather than quietly making it a
+    new product."""
     if catalogue.spellings.get(spelling) == product:
         del catalogue.spellings[spelling]
     if LOST_CHARACTER not in spelling:
         key = normalise_for_matching(spelling)
         if catalogue.keys.get(key) == product:
             del catalogue.keys[key]
+        catalogue.pending.setdefault(key, set()).add(product)
     if code and catalogue.code_owner.get(code) != product:
         catalogue.products[product].codes.discard(code)  # the pairing the answer accepted
 
 
-def _ask_again(conn: Any, catalogue: Catalogue, open_rows: list[Any], resolution: int) -> None:
-    """Ask the catalogue again about every open product question, once per row."""
+def _ask_again(conn: Any, catalogue: Catalogue, asked: list[Any], resolution: int) -> int:
+    """Ask the catalogue again about the question's rows, once per row. Returns how many
+    the answer settled."""
     by_row: dict[int, list[Any]] = defaultdict(list)
-    for r in open_rows:
+    for r in asked:
         by_row[r.raw_row_id].append(r)
+    matches = {raw_row_id: catalogue.match(findings[0].product_spelling, findings[0].product_code)
+               for raw_row_id, findings in by_row.items()}
+    catalogue_repo.save_catalogue(conn, catalogue)  # every product exists before a row refers to it
     touched: set[int] = set()
     for raw_row_id, findings in by_row.items():
-        first = findings[0]
-        match = catalogue.match(first.product_spelling, first.product_code)
+        match = matches[raw_row_id]
         if match.product is None:
             continue  # still a question
         repo.set_product(conn, raw_row_id, match.product)
         repo.settle(conn, [f.finding_id for f in findings], resolution)
         touched.add(raw_row_id)
     repo.refresh_severity(conn, touched)
+    return len(touched)
 
 
 def queue(engine: Engine) -> dict[str, Any]:
@@ -144,12 +168,15 @@ def queue(engine: Engine) -> dict[str, Any]:
         others = repo.open_other_questions(conn)
     grouped: dict[str, dict[str, Any]] = {}
     for r in product_rows:
-        key = question_key(r.product_spelling or "", r.product_code, r.code)
+        key = question_group(r.product_spelling or "", r.product_code, r.code)
         q = grouped.setdefault(key, {
-            "code": r.code, "spelling": r.product_spelling, "product_code": r.product_code if r.code ==
-            ErrorCode.PRODUCT_NAME_CONFLICT.value else None,
+            # spelling and product_code are what the answer sends back to name this question.
+            "code": r.code, "spelling": r.product_spelling, "product_code": r.product_code,
             "spellings": set(), "branches": set(), "rows": set(), "amount_in_totals": 0,
-            "candidates": r.context.get("candidates", []), "answerable": True,
+            # product_id, the same name the answer takes (Imam's review of #16).
+            "candidates": [{"product_id": c["product"], "name": c["name"]}
+                           for c in r.context.get("candidates", [])],
+            "answerable": True,
         })
         q["spellings"].add(r.product_spelling)
         q["branches"].add(r.branch)

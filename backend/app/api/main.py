@@ -62,6 +62,14 @@ async def mirsad_error(_: Request, error: MirsadError) -> JSONResponse:
     return JSONResponse(error.to_dict(), status_code=STATUS.get(error.code, 422))
 
 
+@app.exception_handler(Exception)
+async def unexpected(_: Request, error: Exception) -> JSONResponse:
+    # A failure we did not foresee still leaves as a code, never Starlette's English text
+    # (NN-6, Imam's review of #16). Logged in full here; nothing of it reaches the client.
+    log.exception("unexpected error", exc_info=error)
+    return JSONResponse(MirsadError(ErrorCode.INTERNAL_ERROR, {}).to_dict(), status_code=500)
+
+
 @app.exception_handler(RequestValidationError)
 async def invalid_request(_: Request, error: RequestValidationError) -> JSONResponse:
     # FastAPI's own validation message is an English sentence; the client gets a code and

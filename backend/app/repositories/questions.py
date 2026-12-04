@@ -68,6 +68,14 @@ def findings_settled_by(conn: Connection, resolution_id: int) -> set[int]:
     return set(conn.execute(select(Finding.raw_row_id).where(Finding.resolution_id == resolution_id)).scalars())
 
 
+def asked_as_conflict(conn: Connection, resolution_id: int) -> bool:
+    """Whether the question this answer settled was a name/code conflict."""
+    return conn.execute(
+        select(Finding.id).where(Finding.resolution_id == resolution_id,
+                                 Finding.code == ErrorCode.PRODUCT_NAME_CONFLICT.value).limit(1)
+    ).first() is not None
+
+
 # ── Answers ──────────────────────────────────────────────────────────────────────────
 
 
