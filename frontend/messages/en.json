@@ -3,6 +3,10 @@
     "name": "Mirsad",
     "description": "Branch sales as they arrived, with what we could not verify."
   },
+  "nav": {
+    "label": "Main",
+    "upload": "Upload files"
+  },
   "home": {
     "title": "Branch reports",
     "welcome": "Hello, {name}."
@@ -20,6 +24,28 @@
       "resolver": "uploads files and answers questions",
       "owner": "reads everything; answers are Rania's"
     }
+  },
+  "upload": {
+    "title": "Upload this week's files",
+    "branch": "Branch",
+    "branchFromName": "From the file name",
+    "branchHint": "Name a file like nablus-2026-11-14.csv and the branch is taken from its name. Choose a branch only if the name does not say.",
+    "files": "Files",
+    "submit": "Upload",
+    "sending": "Sending…",
+    "reading": "Kept. Reading it now…",
+    "stillReading": "Kept, and still being read. It will appear in the weekly report when it is done.",
+    "failed": "Kept, but it could not be read. The file is safe, and nothing from it was counted.",
+    "week": "Week of {start}",
+    "rowsIn": "Lines read",
+    "rowsInTotals": "In the branch total",
+    "rowsHeld": "Held for a decision",
+    "rowsRejected": "Rejected",
+    "totalAmount": "Branch total from this file",
+    "seeReport": "The held and rejected lines, with the reason for each, are in the weekly report.",
+    "choose": "Choose files",
+    "noneChosen": "No files chosen yet",
+    "chosen": "{count, plural, one {# file chosen} other {# files chosen}}"
   },
   "locale": {
     "switch": "العربية"

@@ -32,6 +32,7 @@ export default async function LocaleLayout({ children, params }: Props) {
   const app = localeOf(locale);
   const t = await getTranslations("app");
   const account = await getTranslations("account");
+  const nav = await getTranslations("nav");
   const user = await currentUser();
   return (
     <html lang={HTML_LANG[app]} dir={dirFor(app)}>
@@ -41,6 +42,11 @@ export default async function LocaleLayout({ children, params }: Props) {
             <Link href="/" className="brand">
               {t("name")}
             </Link>
+            {user && (
+              <nav className="nav" aria-label={nav("label")}>
+                {user.role === "resolver" && <Link href="/upload">{nav("upload")}</Link>}
+              </nav>
+            )}
             <div className="topbar-end">
               {user && (
                 <span className="who">
