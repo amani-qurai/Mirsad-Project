@@ -653,3 +653,25 @@ The time itself is not kept: block one counts days, and the raw row keeps the va
 **New code, both locales:** `RANGE_INVALID` (400), a range that ends before it starts. The interface now shows `start`, `end` and `week` in an error as days.
 
 **Real files, 1–7 November:** nine branches ranked, from Hebron ₪221,644.75 to Salfit ₪88,815.94, each compared with 25–31 October; Qalqilya held, Tulkarem unverified; all branches ₪1,424,662.21, with the change withheld while Qalqilya's money is held.
+
+## D-036 — The branches screen: what needs attention first, and each figure with what it is missing
+
+**Decided:** 5 Dec 2026 · **By:** the team, building M-020 (block one: one screen, PROJECT-PLAN §7.1)
+
+`/dashboard`, named «الفروع» / "Branches". Suha's first screen after signing in; Rania's stays the weekly report (M-017).
+
+| Part | Why |
+|---|---|
+| **Any range**: two dates, plus three one-tap ranges ending with the latest week files arrived for (that week, four weeks, thirteen) | "Do not build the dashboard so that a week is baked into it" (ANSWERS). The address carries the range, so a view can be sent or kept |
+| **Opens on the latest week that has begun**, on Hebron's calendar | A file named for a week still to come (found locally: `nablus-2026-12-26.csv`, uploaded on 4 December) is a mistake in its name; the first screen should not open on it |
+| **All branches together** first, with the hand-recorded total beside it, never in it (D-034) | |
+| **"Needs attention first"**: branches whose figure is not whole (held, days without a file, nothing usable), each with why | The question the screen must answer (PROJECT-PLAN M-020). These come before the ranking, not under it |
+| **The ranking**: rank, total, a bar, the change or why it is withheld | A bar only for a ranked figure: a bar beside an incomplete one would be read as its size |
+| **Every figure's completeness in its own block**, as sentences | "Do not put it behind a tap" (CLIENT-REPLY-002) |
+| **Up, down: an arrow and a word**, colour as well, never colour alone | |
+
+**Rejected lines are counted once each:** those with an amount ("2 lines rejected, worth ₪8"), and those without one ("1 line rejected with no readable amount"). Found on the real files: Jericho read "3 lines rejected, worth ₪0.00", which says the amount is known to be nothing.
+
+**No chart in this task.** The ranked list is the shape the plan chose for the phone, and the `<Chart>` wrapper is M-019's. Custom comparison periods exist in the API (D-035) and are not offered on screen yet; the default, the same number of days before, is stated under the range.
+
+**On a phone** the top bar's links take a row of their own: with a fourth link the page scrolled sideways at 375 px.

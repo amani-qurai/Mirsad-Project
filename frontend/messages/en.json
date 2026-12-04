@@ -7,7 +7,8 @@
     "label": "Main",
     "upload": "Upload files",
     "report": "Weekly report",
-    "questions": "Questions"
+    "questions": "Questions",
+    "dashboard": "Branches"
   },
   "home": {
     "title": "Branch reports"
@@ -47,6 +48,65 @@
     "choose": "Choose files",
     "noneChosen": "No files chosen yet",
     "chosen": "{count, plural, one {# file chosen} other {# files chosen}}"
+  },
+  "dashboard": {
+    "title": "Branches",
+    "hint": "Every branch's sales for the days you choose, and what each figure is missing.",
+    "noFiles": "No files have arrived yet, so there is nothing to add up.",
+    "from": "From",
+    "to": "To",
+    "show": "Show",
+    "presets": "Quick ranges",
+    "preset": {
+      "week": "Latest week",
+      "fourWeeks": "Last four weeks",
+      "quarter": "Last thirteen weeks"
+    },
+    "period": "{start} to {end}",
+    "comparedWith": "compared with {period}",
+    "allTitle": "All branches together",
+    "attentionTitle": "Needs attention first",
+    "attentionHint": "These figures are not whole yet, so they are not ranked. Each says what is missing.",
+    "rankedTitle": "Ranked by sales",
+    "noneRanked": "No branch has a whole figure for these days yet, so none is ranked.",
+    "unverifiedTitle": "Hand-recorded, not verified",
+    "rank": "Rank {rank}",
+    "notRanked": {
+      "held": "Waiting on an answer",
+      "days_missing": "Days without a file",
+      "no_figures": "No figures",
+      "unverified": "Hand-recorded"
+    },
+    "whole": "Whole: every trading day has a file, and nothing is held, rejected or missing a product.",
+    "withheld": {
+      "unverified": "No change shown: hand-recorded figures are not compared.",
+      "not_open": "No change shown: the branch was not open for all of the earlier period.",
+      "no_trading_days": "No change shown: there are no trading days to compare.",
+      "days_missing": "No change shown: some trading days have no file, here or in the earlier period.",
+      "held": "No change shown: money is waiting on an answer, here or in the earlier period."
+    },
+    "change": {
+      "up": "Up {amount}{hasRate, select, yes { ({rate})} other {}} on {previous} before",
+      "down": "Down {amount}{hasRate, select, yes { ({rate})} other {}} on {previous} before",
+      "flat": "The same as before: {previous}"
+    },
+    "andMore": "and {count, plural, one {# more day} other {# more days}}",
+    "lines": {
+      "unverified": "{amount} of it is hand-recorded and not verified ({count, plural, one {# line} other {# lines}}).",
+      "daysMissing": "No usable file for {count, plural, one {# trading day} other {# trading days}}:",
+      "held": "{amount} held out of the total: {count, plural, one {# line waits} other {# lines wait}} on an answer.",
+      "heldDateUnknown": "{count, plural, one {# held line has} other {# held lines have}} no readable date, and may belong to these days.",
+      "filesUnread": "{count, plural, one {# file has} other {# files have}} not been read yet.",
+      "filesUnusable": "{count, plural, one {# file} other {# files}} could not be used.",
+      "rejected": "{count, plural, one {# line} other {# lines}} rejected, worth {amount}.",
+      "rejectedAmountUnknown": "{count, plural, one {# line} other {# lines}} rejected with no readable amount.",
+      "outsideProduct": "Includes {count, plural, one {# line} other {# lines}} with no product yet, worth {amount}.",
+      "noReturns": "{count, plural, one {# file shows} other {# files show}} no refunds at all; the total may be too high.",
+      "notYet": "{count, plural, one {# trading day is} other {# trading days are}} still to come.",
+      "allUnverified": "Not added in: {amount} hand-recorded at",
+      "branchesWithoutFigures": "No figures from:",
+      "branchesDaysMissing": "Days without a file at:"
+    }
   },
   "report": {
     "title": "Weekly report",
