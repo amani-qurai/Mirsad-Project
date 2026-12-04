@@ -585,3 +585,21 @@ Within one step, the file with the most money missing from the totals comes firs
 | The questions to answer | M-015 |
 
 **Local note:** the cookie is `Secure`. Chrome and Firefox accept it on `http://localhost`; Safari does not, so a local Safari run needs `MIRSAD_INSECURE_COOKIES=1` on the API. Production is HTTPS (ADR-0002), where nothing changes.
+
+## D-033 — A sale's day is the day on the branch's own clock
+
+**Decided:** 4 Dec 2026 · **By:** the team, building M-033
+
+**What was wrong:** when Excel stored a date as a date-time with a time of day (`2026-10-04 23:30`), the reader passed it on as `2026-10-04T23:30:00`, which no date rule recognised: the row was **rejected as an unreadable date**. None of the current real files has a time in a date cell (checked: 0 of every raw cell), but a till that starts writing one would have lost rows silently from its branch total.
+
+**The rule (`domain/dates`, `TIME_ZONE = "Asia/Hebron"` in `config.py`):**
+
+| The value | Its day | Why |
+|---|---|---|
+| `2026-11-01 23:30`, `01/11/2026 11:30 PM` | 1 November | No zone: the till's wall clock in the branch. Never converted |
+| `2026-11-01T22:30:00Z` | **2 November** | UTC: half past midnight in Hebron (UTC+2 in winter, +3 in summer) |
+| `2026-11-01 25:00` | not a date | A time that is not a time: the value is not trusted, not trimmed to its date |
+
+The time itself is not kept: block one counts days, and the raw row keeps the value exactly as it arrived (NN-7). An ambiguous date keeps both readings, each moved to Hebron, for a person to choose (D-015 unchanged).
+
+**One zone for all eleven branches.** They are all in Palestine. A branch in another zone would need its own setting; nothing assumes otherwise silently, because the zone is a named setting, not a literal in a date rule.

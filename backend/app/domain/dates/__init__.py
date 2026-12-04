@@ -13,6 +13,17 @@ Formats seen in the six weeks of real files:
     28/09/26      two-digit year                 Salfit
     1 Oct 2026    day, month name, year          Jericho
 
+A value may carry a time of day (Excel stores some dates as date-times; M-033):
+
+    2026-11-01 23:30          the branch's own clock: 1 November
+    01/11/2026 11:30 PM       the same, written the 12-hour way
+    2026-11-01T22:30:00Z      UTC: half past midnight on 2 November in Hebron
+
+A time with no zone is the till's wall clock and is never converted: its date is the
+branch's day. A time with a zone (``Z``, ``+00:00``) is moved to ``TIME_ZONE`` first, so a
+sale just after midnight is not filed under the previous day. The time itself is not
+kept here: block one counts days, and the raw row keeps the value as it arrived (NN-7).
+
 How day/month order is decided for a value like ``10/03/2026``, in order:
 
 1. **The value itself.** ``30/09/2026`` has only one valid reading.
@@ -40,8 +51,13 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
+from zoneinfo import ZoneInfo
+
+from app.config import TIME_ZONE
 from app.domain.numbers import to_ascii_digits
 from app.errors import ErrorCode
+
+ZONE = ZoneInfo(TIME_ZONE)
 
 
 class Order(StrEnum):
@@ -69,6 +85,48 @@ _MONTHS = {
 _YMD = re.compile(r"^(\d{4})([/\-.])(\d{1,2})\2(\d{1,2})$")
 _DM_OR_MD = re.compile(r"^(\d{1,2})([/\-.])(\d{1,2})\2(\d{4}|\d{2})$")
 _TEXT = re.compile(r"^(\d{1,2})[\s\-/]+([A-Za-z]+)\.?[\s\-/,]+(\d{4})$")
+# A time after the date: " 23:30", "T23:30:00", " 11:30 PM", ".000", then an optional zone.
+_TIME = re.compile(
+    r"^(?P<date>.+?)(?:[T\s]+)(?P<h>\d{1,2}):(?P<m>\d{2})(?::(?P<s>\d{2})(?:\.\d+)?)?"
+    r"\s*(?P<ampm>am|pm|a\.m\.|p\.m\.)?\s*(?P<zone>Z|UTC|GMT|[+-]\d{2}:?\d{2})?$",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class _Time:
+    time: dt.time
+    offset: dt.timezone | None  # None: the branch's own clock
+
+
+def _split_time(text: str) -> tuple[str, _Time | None] | None:
+    """The date part and its time of day, if any. None: a time that is not a time (25:00)."""
+    m = _TIME.match(text)
+    if not m:
+        return text, None
+    hour, minute, second = int(m["h"]), int(m["m"]), int(m["s"] or 0)
+    if m["ampm"]:
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + (12 if m["ampm"].lower().startswith("p") else 0)
+    if hour > 23 or minute > 59 or second > 59:
+        return None
+    zone = (m["zone"] or "").upper()
+    offset = None
+    if zone in ("Z", "UTC", "GMT"):
+        offset = dt.timezone.utc
+    elif zone:
+        sign = 1 if zone[0] == "+" else -1
+        digits = zone[1:].replace(":", "")
+        offset = dt.timezone(sign * dt.timedelta(hours=int(digits[:2]), minutes=int(digits[2:])))
+    return m["date"].strip(), _Time(dt.time(hour, minute, second), offset)
+
+
+def _branch_day(d: dt.date, at: _Time | None) -> dt.date:
+    """The day on the branch's clock. A time with no zone already is the branch's clock."""
+    if at is None or at.offset is None:
+        return d
+    return dt.datetime.combine(d, at.time, at.offset).astimezone(ZONE).date()
 
 
 def _date(year: int, month: int, day: int) -> dt.date | None:
@@ -84,8 +142,17 @@ def readings(raw: str) -> dict[Order, dt.date] | None:
     ``None``: the value is not in any date shape we know.
     ``{}``: it has a date shape, but no reading is a real date (``31/02/2026``).
     """
-    text = to_ascii_digits(raw).strip()
+    split = _split_time(to_ascii_digits(raw).strip())
+    if split is None:
+        return {}  # shaped like a date and time, but the time is not one
+    text, at = split
+    found = _date_readings(text)
+    if found is None or at is None:
+        return found
+    return {order: _branch_day(d, at) for order, d in found.items()}
 
+
+def _date_readings(text: str) -> dict[Order, dt.date] | None:
     if m := _YMD.match(text):
         d = _date(int(m[1]), int(m[3]), int(m[4]))
         return {Order.YMD: d} if d else {}
