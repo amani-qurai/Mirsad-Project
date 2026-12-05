@@ -22,7 +22,7 @@ def _text(name: str) -> str:
 
 
 def _make_targets() -> set[str]:
-    return set(re.findall(r"^([a-z][a-z-]*):", _text("Makefile"), flags=re.MULTILINE))
+    return set(re.findall(r"^([a-z][a-z0-9-]*):", _text("Makefile"), flags=re.MULTILINE))
 
 
 def _manage_commands() -> set[str]:
@@ -35,7 +35,7 @@ def _manage_commands() -> set[str]:
 
 @pytest.mark.parametrize("guide", GUIDES)
 def test_every_make_command_in_a_guide_is_a_target(guide: str) -> None:
-    named = set(re.findall(r"`make ([a-z][a-z-]*)", _text(guide)))
+    named = set(re.findall(r"`make ([a-z][a-z0-9-]*)", _text(guide)))
     assert named <= _make_targets(), named - _make_targets()
 
 
