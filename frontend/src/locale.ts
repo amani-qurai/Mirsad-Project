@@ -48,3 +48,18 @@ export function localeOf(tag: string): Locale {
   }
   return found;
 }
+
+/**
+ * The query of the page being read, kept when its language changes: the range chosen,
+ * the part opened, the page of lines. Without it the other language opens on another
+ * period, and the two directions show different figures (found in M-027's walkthrough).
+ * A key given more than once stays a list.
+ */
+export function queryOf(params: Iterable<[string, string]>): Record<string, string | string[]> {
+  const query: Record<string, string | string[]> = {};
+  for (const [key, value] of params) {
+    const held = query[key];
+    query[key] = held === undefined ? value : Array.isArray(held) ? [...held, value] : [held, value];
+  }
+  return query;
+}

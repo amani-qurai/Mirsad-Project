@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LOCALE, HTML_LANG, INTL_TAG, LOCALES, MARKET, dirFor, isLocale, localeOf } from "./locale";
+import { DEFAULT_LOCALE, HTML_LANG, INTL_TAG, LOCALES, MARKET, dirFor, isLocale, localeOf, queryOf } from "./locale";
 
 describe("locale configuration", () => {
   it("is rtl for Arabic and ltr for English", () => {
@@ -29,5 +29,12 @@ describe("locale configuration", () => {
     expect(isLocale("ar")).toBe(true);
     expect(isLocale("fr")).toBe(false);
     expect(isLocale(undefined)).toBe(false);
+  });
+
+  it("keeps the page's query when the language changes (M-027)", () => {
+    const params = new URLSearchParams("start=2026-09-05&end=2026-12-04&part=held&page=2");
+    expect(queryOf(params.entries())).toEqual({ start: "2026-09-05", end: "2026-12-04", part: "held", page: "2" });
+    expect(queryOf(new URLSearchParams("").entries())).toEqual({});
+    expect(queryOf(new URLSearchParams("b=1&b=2&b=3").entries())).toEqual({ b: ["1", "2", "3"] });
   });
 });
