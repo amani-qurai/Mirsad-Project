@@ -1,6 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import {
-  allLines, branchLines, chosenRange, direction, latestStarted, presets, todayIn,
+  allLines, branchLines, chosenRange, direction, latestStarted, orderedMarkers, presets, todayIn,
   type BranchFigure, type Change, type Figures, type Line,
 } from "../../../src/api/aggregates";
 import type { Weeks } from "../../../src/api/reports";
@@ -8,7 +8,7 @@ import { apiGet, requireUser } from "../../../src/api/server";
 import type { Branch } from "../../../src/api/uploads";
 import { ErrorMessage } from "../../../src/components/ErrorMessage";
 import { NameList } from "../../../src/components/NameList";
-import { formatCurrency, formatDate, formatPercent } from "../../../src/format";
+import { formatCurrency, formatDate, formatNumber, formatPercent } from "../../../src/format";
 import { Link } from "../../../src/i18n/navigation";
 import { MARKET, localeOf, type Locale } from "../../../src/locale";
 
@@ -110,6 +110,11 @@ function Board({ figures, ctx }: { figures: Figures; ctx: Ctx }) {
         <h2 id="all-title">{t("allTitle")}</h2>
         <p className="big amount">{formatCurrency(locale, all.current.total)}</p>
         <ChangeLine change={all.change} withheld={all.change_withheld} previous={all.previous.total} ctx={ctx} />
+        {all.markers.map((m) => (
+          <p key={m.code} className="fair">
+            {t("markers.allClosed")} <NameList locale={locale} names={m.branches.map((b) => ctx.names.get(b) ?? b)} />
+          </p>
+        ))}
         <Lines lines={allLines(all.current)} ctx={ctx} />
       </section>
 
@@ -177,15 +182,67 @@ function BranchCard({ figure, top, ctx }: { figure: BranchFigure; top: number; c
           {formatCurrency(locale, figure.current.total)}
         </Link>
       </div>
+      {/* Per hour only for a whole figure: ₪0.00 an hour for money that waits on an answer
+          would mislead exactly as the total would. */}
+      {figure.rank !== null && figure.current.per_hour !== null && (
+        <p className="per-hour">
+          {t("perHour", { amount: formatCurrency(locale, figure.current.per_hour) })}
+          {figure.rank_per_hour !== null && figure.rank_per_hour !== figure.rank && (
+            <> · {t("rankPerHour", { rank: figure.rank_per_hour })}</>
+          )}
+        </p>
+      )}
       {share !== null && (
         <div className="bar" aria-hidden="true">
           <span style={{ inlineSize: `${(share * 100).toFixed(1)}%` }} />
         </div>
       )}
       <ChangeLine change={figure.change} withheld={figure.change_withheld} previous={figure.previous.total} ctx={ctx} />
+      <Markers figure={figure} ctx={ctx} />
       {lines.length > 0 ? <Lines lines={lines} ctx={ctx} branch={figure.branch} /> : <p className="whole">{t("whole")}</p>}
     </li>
   );
+}
+
+/** What makes this figure unfair to compare, beside the change, never under the list
+ * (ANSWERS §7: "say so on the chart, not underneath it"). */
+function Markers({ figure, ctx }: { figure: BranchFigure; ctx: Ctx }) {
+  const { locale, t } = ctx;
+  if (figure.markers.length === 0) return null;
+  const hours = (value: string) => formatNumber(locale, value);
+  return (
+    <ul className="fair-markers" aria-label={t("markers.label")}>
+      {orderedMarkers(figure.markers).map((m, i) => (
+        <li key={i} className="fair">
+          {m.code === "short_hours" &&
+            t("markers.short_hours", {
+              hours: hours(m.hours), standard: hours(m.standard), deficit: formatPercent(locale, m.deficit),
+            })}
+          {m.code === "closed_days" && t(`markers.closed_${m.period}`, { count: m.days })}
+          {m.code === "hours_differ" && (
+            <>
+              {t("markers.hours_differ", { current: hours(m.current), previous: hours(m.previous) })}
+              {figure.change_per_hour && (
+                <>
+                  {" "}
+                  <strong>
+                    <PerHourChange change={figure.change_per_hour} ctx={ctx} />
+                  </strong>
+                </>
+              )}
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PerHourChange({ change, ctx }: { change: Change; ctx: Ctx }) {
+  const { locale, t } = ctx;
+  const way = direction(change);
+  const rate = change.rate === null ? "" : formatPercent(locale, change.rate.replace(/^-/, ""));
+  return <>{t(`markers.perHour_${way}`, { rate, hasRate: change.rate === null ? "no" : "yes" })}</>;
 }
 
 function ChangeLine({ change, withheld, previous, ctx }: {

@@ -125,12 +125,40 @@ def _period(engine_rows: list[Any], engine_files: list[Any], branches: list[Any]
         files = {"files_unread": len(unread), "files_unusable": len(unusable),
                  "files_without_returns": sum(1 for f in own if f.no_returns)}
         unverified = hand[b.id]["rows"] > 0 or any(f.unverified for f in mine)
+        due = periods.scheduled_hours(trading, hours, STANDARD_DAY_HOURS)
+        block = _block(sums[b.id], hand[b.id], days, files)
+        # Beside the total, never instead of it: the absolute figure is what pays the rent
+        # (PROJECT-PLAN §1.13). Per hour the branch was due to trade, on days it traded.
+        rate = _per_hour(sums[b.id]["total"], due)
+        block["per_hour"] = None if rate is None else str(rate)
         out[b.id] = {
-            "block": _block(sums[b.id], hand[b.id], days, files),
+            "block": block, "hours": due, "standard": STANDARD_DAY_HOURS * len(trading), "closed": len(closed),
+            "hours_known": bool(hours), "per_hour": rate,
             "sums": sums[b.id], "hand": hand[b.id], "unverified": unverified,
             "trading": len(trading), "missing": len(missing), "has_figures": bool(usable) or sums[b.id]["rows"] > 0,
         }
     return out
+
+
+def _per_hour(total: Decimal, hours: Decimal) -> Decimal | None:
+    return (total / hours).quantize(Decimal("0.01")) if hours > 0 else None
+
+
+def _markers(now: dict[str, Any], before: dict[str, Any], compared: bool) -> list[dict[str, Any]]:
+    """What makes this branch's figure unfair to set beside another's, or beside its own
+    last period: said with the figure, not under it (ANSWERS §7: "a shorter month, three
+    closed days, a holiday — if any of that is behind the number, say so")."""
+    found: list[dict[str, Any]] = []
+    if now["hours_known"] and now["hours"] < now["standard"]:
+        deficit = (1 - now["hours"] / now["standard"]).quantize(Decimal("0.0001"))
+        found.append({"code": "short_hours", "hours": str(now["hours"]), "standard": str(now["standard"]),
+                      "deficit": str(deficit)})
+    for period, side in (("current", now), ("previous", before)):
+        if side["closed"]:
+            found.append({"code": "closed_days", "period": period, "days": side["closed"]})
+    if compared and now["hours"] != before["hours"]:
+        found.append({"code": "hours_differ", "current": str(now["hours"]), "previous": str(before["hours"])})
+    return found
 
 
 def _withheld(now: dict[str, Any], before: dict[str, Any], opened: dt.date | None, compare_start: dt.date) -> str | None:
@@ -185,23 +213,38 @@ def branch_figures(engine: Engine, start: dt.date, end: dt.date,
         now_b, before_b = current[b.id], previous[b.id]
         reason = _withheld(now_b, before_b, b.opened_at, compare_start)
         not_ranked = _not_ranked(now_b)
+        per_hour = None
+        if not reason and now_b["per_hour"] is not None and before_b["per_hour"] is not None:
+            per_hour = _change(now_b["per_hour"], before_b["per_hour"])
         listed.append({
             "branch": b.code,
             "not_ranked": not_ranked,
             "current": now_b["block"],
             "previous": before_b["block"],
             "change": None if reason else _change(now_b["sums"]["total"], before_b["sums"]["total"]),
+            # The same change per trading hour, always beside it: when the hours differ
+            # (a closure, a holiday, a change of hours) it is the fairer of the two.
+            "change_per_hour": per_hour,
             "change_withheld": reason,
+            "markers": _markers(now_b, before_b, compared=reason is None),
         })
     # Ranked by total; a branch that cannot be ranked is listed after, with the reason.
     ranked = sorted((x for x in listed if x["not_ranked"] is None), key=lambda x: (-Decimal(x["current"]["total"]), x["branch"]))
     for i, x in enumerate(ranked, 1):
         x["rank"] = i
+    # And its place per trading hour, beside it: both numbers, always (PROJECT-PLAN §1.13).
+    by_hour = sorted((x for x in ranked if x["current"]["per_hour"] is not None),
+                     key=lambda x: (-Decimal(x["current"]["per_hour"]), x["branch"]))
+    for x in ranked:
+        x["rank_per_hour"] = None
+    for i, x in enumerate(by_hour, 1):
+        x["rank_per_hour"] = i
     order = (HELD, DAYS_MISSING, NO_FIGURES, UNVERIFIED)  # the nearest to rankable first
     rest = sorted((x for x in listed if x["not_ranked"] is not None),
                   key=lambda x: (order.index(x["not_ranked"]), x["branch"]))
     for x in rest:
         x["rank"] = None
+        x["rank_per_hour"] = None
 
     return {
         "period": {"start": start.isoformat(), "end": end.isoformat()},
@@ -238,11 +281,13 @@ def _all(branches: list[Any], current: dict[int, Any], previous: dict[int, Any],
     opened_since = any(periods.opened_within(b.opened_at, compare_start) for b in branches)
     held = now_all["held"] or before_all["held"]
     reason = NOT_OPEN if opened_since else DAYS_MISSING if not whole else HELD if held else None
+    closed = sorted({b.code for b in branches for side in (current, previous) if side[b.id]["closed"]})
     return {
         "current": now_all["block"],
         "previous": before_all["block"],
         "change": None if reason else _change(now_all["total"], before_all["total"]),
         "change_withheld": reason,
+        "markers": [{"code": "closed_days", "branches": closed}] if closed else [],
     }
 
 

@@ -16,6 +16,8 @@ type Completeness = {
 
 export type BranchBlock = {
   total: string;
+  /** The total per hour the branch was due to trade (M-022); null when it had no hours. */
+  per_hour: string | null;
   rows: number;
   completeness: Completeness & {
     days: {
@@ -42,6 +44,12 @@ export type AllBlock = {
 
 export type Change = { amount: string; rate: string | null };
 
+/** What makes a figure unfair to set beside another's or its own last period (M-022, D-041). */
+export type Marker =
+  | { code: "short_hours"; hours: string; standard: string; deficit: string }
+  | { code: "closed_days"; period: "current" | "previous"; days: number }
+  | { code: "hours_differ"; current: string; previous: string };
+
 export type BranchFigure = {
   branch: string;
   rank: number | null;
@@ -49,14 +57,24 @@ export type BranchFigure = {
   current: BranchBlock;
   previous: BranchBlock;
   change: Change | null;
+  /** The same change per trading hour: the fairer one when the hours differ. */
+  change_per_hour: Change | null;
   change_withheld: Withheld | null;
+  rank_per_hour: number | null;
+  markers: Marker[];
 };
 
 export type Figures = {
   period: { start: string; end: string };
   comparison: { start: string; end: string };
   branches: BranchFigure[];
-  all: { current: AllBlock; previous: AllBlock; change: Change | null; change_withheld: Withheld | null };
+  all: {
+    current: AllBlock;
+    previous: AllBlock;
+    change: Change | null;
+    change_withheld: Withheld | null;
+    markers: { code: "closed_days"; branches: string[] }[];
+  };
 };
 
 /** One thing a figure is missing. `key` names its sentence under dashboard.lines. */
@@ -231,4 +249,11 @@ export function latestStarted(weekStarts: string[], today: string): string | nul
 export function chosenRange(params: { start?: unknown; end?: unknown }, latestWeekStart: string | null): Range | null {
   if (isDay(params.start) && isDay(params.end)) return { start: params.start, end: params.end };
   return presets(latestWeekStart)[0]?.range ?? null;
+}
+
+/** The markers in the order a reader needs them: what changed between the two periods
+ * first (it bears on the change shown), then what the branch always carries. */
+export function orderedMarkers(markers: Marker[]): Marker[] {
+  const rank = { hours_differ: 0, closed_days: 1, short_hours: 2 } as const;
+  return [...markers].sort((a, b) => rank[a.code] - rank[b.code]);
 }
