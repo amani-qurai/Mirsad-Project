@@ -14,7 +14,7 @@ import pytest
 from app import manage
 
 ROOT = Path(__file__).resolve().parents[2]
-GUIDES = ("README.md", "docs/DELIVERY.md", "docs/ACCEPTANCE.md")
+GUIDES = ("README.md", "docs/DELIVERY.md", "docs/ACCEPTANCE.md", "docs/GUIDE-AR.md")
 
 
 def _text(name: str) -> str:

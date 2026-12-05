@@ -53,6 +53,7 @@ Every file goes through the same pipeline as an upload, so the report, the quest
 
 | Read | For |
 |---|---|
+| [`docs/GUIDE-AR.md`](docs/GUIDE-AR.md) | **For Rania and Suha, in Arabic:** signing in, the weekly routine, reading a figure, and what warning, held and rejected mean |
 | [`docs/DELIVERY.md`](docs/DELIVERY.md) | Installing, accounts, the weekly routine, backups, updates, and what to do when something goes wrong |
 | [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) | The nine acceptance criteria, how to see each one on a clean machine, and which are not yet met |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Every decision since the client thread closed, with its reason |
