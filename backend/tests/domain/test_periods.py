@@ -121,3 +121,10 @@ def test_the_closed_days_are_named_with_why() -> None:
     # 24 and 26 December 2026 are Thursday and Saturday; the 25th is a Friday, closed anyway.
     assert [day for day, _ in shut] == [d(2026, 12, 24), d(2026, 12, 26)]
     assert shut[0][1].name == "عيد الميلاد"
+
+
+def test_a_range_is_drawn_in_whole_trading_weeks() -> None:
+    # Wednesday 18 November to Monday 30 November: three weeks, each Saturday to Friday.
+    assert periods.weeks_covering(d(2026, 11, 18), d(2026, 11, 30)) == [
+        (d(2026, 11, 14), d(2026, 11, 20)), (d(2026, 11, 21), d(2026, 11, 27)), (d(2026, 11, 28), d(2026, 12, 4))]
+    assert periods.weeks_covering(d(2026, 11, 14), d(2026, 11, 14)) == [(d(2026, 11, 14), d(2026, 11, 20))]

@@ -69,6 +69,21 @@ def closed_on(day: dt.date, closures: Sequence[Closed]) -> Closed | None:
     return next((c for c in closures if c.covers(day)), None)
 
 
+SATURDAY = 5  # the trading week starts on Saturday (CLIENT-REPLY-002)
+
+
+def weeks_covering(start: dt.date, end: dt.date) -> list[tuple[dt.date, dt.date]]:
+    """Whole trading weeks, Saturday to Friday, from the one holding ``start`` to the one
+    holding ``end``. Never a part-week: a week cut short at the edge of a range would be
+    drawn as a fall it never had."""
+    first = start - ((start.weekday() - SATURDAY) % 7) * DAY
+    found = []
+    while first <= end:
+        found.append((first, first + 6 * DAY))
+        first += 7 * DAY
+    return found
+
+
 def previous_period(start: dt.date, end: dt.date) -> tuple[dt.date, dt.date]:
     """The same number of days, ending the day before ``start``."""
     length = (end - start).days + 1

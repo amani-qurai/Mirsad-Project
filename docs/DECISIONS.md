@@ -761,3 +761,26 @@ Jericho (08:00–19:00) carries none: shifted, not shorter.
 **Every branch together** names the branches with closed days in either period.
 
 **Not seen on screen with the real files:** `hours_differ` and `closed_days`, since no closure is on record in the local copy. Both are covered by the API tests; adding one locally would leave a withdrawn row in the record for ever (D-040).
+
+## D-042 — Every chart goes through `<Chart>`; only a whole figure is drawn as a value
+
+**Decided:** 6 Dec 2026 · **By:** the team, building M-019 (the ADR-0001 §4.7 spike: one bar chart, one line chart)
+
+**ECharts 5.6.0, as ADR-0001 chose**, imported in the browser only and drawn as SVG. No `echarts-for-react`: one dependency fewer, and the wrapper does what it would.
+
+**The direction is decided once, in `src/charts/options.ts`**, and nowhere else (i18n-rtl.md "Charts"): in Arabic the category axis runs from the right (`inverse`), the value axis sits on the right, the label room is on the right, and the tooltip reads right to left and opens away from the reading start. The chart's own box is drawn left to right whatever the page's direction: ECharts lays text out as if it were, and an inherited `rtl` flipped every label a second time (found in the spike: the value labels ran over the bars). ECharts names physical sides, so the wrapper writes them as keys chosen by direction; the NN-2 style check still passes unchanged.
+
+**Axis ticks are short** (`formatCompactCurrency`: ₪250K, «250 ألف ₪»); tooltips give the full amount. Axis days are short and carry no direction marks (`formatShortDate`), which a left-to-right axis scattered.
+
+**Two charts:**
+
+| Where | What | Drawn on the chart, not under it |
+|---|---|---|
+| Branches screen, above the ranking | Bars of the ranked branches' totals | A branch with fewer hours or closed days is blue, with why in the tooltip (D-041) |
+| A branch's page | Its sales, each whole trading week the range touches (`GET /aggregates/branches/{branch}/weeks`) | A week with days closed is a hollow blue point |
+
+**Only a whole figure is drawn as a value.** A week missing days, with money waiting on an answer, still running or hand-recorded is a gap, never a low point: Qalqilya's held weeks first drew as ₪0, a collapse that never happened. When no week is whole, the chart is not drawn and the page says why. The bars show only ranked branches, for the same reason (D-035).
+
+**Weeks are whole, Saturday to Friday** (`weeks_covering`): a week cut off at the edge of a range would draw as a fall it never had.
+
+**Evidence:** screenshots in both directions (branches bar chart; Nablus, 3 October to 7 November, line chart).

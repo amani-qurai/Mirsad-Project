@@ -42,6 +42,14 @@ export function formatCurrency(locale: Locale, value: Amount): string {
   return (numberFormat(locale, { style: "currency", currency: MARKET.currency }).format as DecimalFormat)(value);
 }
 
+/** Money as an axis tick: ₪250K, «‏250 ألف ₪». Never for a figure a person reads as the amount. */
+// `minimumFractionDigits: 0`: without it Node 22 (CI and the image) keeps the shekel's two
+// decimals as a floor and writes «₪250.0K» where Node 26 writes «₪250K» (D-045).
+export function formatCompactCurrency(locale: Locale, value: Amount): string {
+  return (numberFormat(locale, { style: "currency", currency: MARKET.currency, notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 })
+    .format as DecimalFormat)(value);
+}
+
 export function formatNumber(locale: Locale, value: Amount): string {
   return (numberFormat(locale, {}).format as DecimalFormat)(value);
 }
@@ -54,6 +62,12 @@ export function formatPercent(locale: Locale, value: Amount): string {
 /** A calendar date in the client's timezone. `value` is a Date or an ISO string. */
 export function formatDate(locale: Locale, value: Date | string): string {
   return dateFormat(locale, { dateStyle: "medium" }).format(new Date(value));
+}
+
+/** A day, short, for a chart's axis: «7 نوفمبر», "Nov 7". No year, and no direction marks,
+ * which an axis drawn left to right would scatter. */
+export function formatShortDate(locale: Locale, value: Date | string): string {
+  return dateFormat(locale, { day: "numeric", month: "short" }).format(new Date(value)).replace(/[\u200e\u200f\u061c]/g, "");
 }
 
 /** A list of names joined the way the language joins them («أ وب وج», "a, b and c"). */

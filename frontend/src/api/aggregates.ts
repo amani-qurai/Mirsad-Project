@@ -257,3 +257,44 @@ export function orderedMarkers(markers: Marker[]): Marker[] {
   const rank = { hours_differ: 0, closed_days: 1, short_hours: 2 } as const;
   return [...markers].sort((a, b) => rank[a.code] - rank[b.code]);
 }
+
+// ── A branch, week by week (M-019, D-042) ─────────────────────────────────────────────
+
+export type BranchWeek = {
+  start: string;
+  end: string;
+  total: string;
+  per_hour: string | null;
+  hours: string;
+  standard_hours: string;
+  days_missing: number;
+  not_yet: number;
+  held_rows: number;
+  closed_days: number;
+  unverified: boolean;
+  has_figures: boolean;
+};
+
+export type BranchWeeks = { branch: string; period: Range; weeks: BranchWeek[] };
+
+export type WeekNote = "noFigures" | "daysMissing" | "held" | "notYet" | "unverified" | "closed";
+
+/** How a week is drawn, and why. Only a whole week is drawn as a value: a week missing days,
+ * waiting on an answer, still running or hand-recorded is a gap marked "incomplete", never a
+ * low point (Qalqilya's held weeks drew as ₪0, a collapse that never happened). A whole week
+ * with days closed is drawn, marked "unfair" to set beside the others (ANSWERS §7). */
+export function weekPoint(week: BranchWeek): { value: string | null; flag: "incomplete" | "unfair" | null; notes: WeekNote[] } {
+  const notes: WeekNote[] = [];
+  if (!week.has_figures) notes.push("noFigures");
+  else if (week.days_missing > 0) notes.push("daysMissing");
+  if (week.held_rows > 0) notes.push("held");
+  if (week.not_yet > 0) notes.push("notYet");
+  if (week.unverified) notes.push("unverified");
+  if (week.closed_days > 0) notes.push("closed");
+  const incomplete = notes.some((n) => n !== "closed");
+  return {
+    value: incomplete ? null : week.total,
+    flag: incomplete ? "incomplete" : week.closed_days > 0 ? "unfair" : null,
+    notes,
+  };
+}

@@ -74,3 +74,21 @@ def test_no_markers_on_a_whole_standard_week(client: TestClient) -> None:
     nablus = of(figures(client, **WEEK), "nablus")
     assert nablus["markers"] == [] and nablus["change"]["rate"] == "0.2000"
     assert nablus["change_per_hour"] == {"amount": "0.15", "rate": "0.1974"}  # 0.91 against 0.76
+
+
+# ── A branch, week by week (M-019, D-042) ────────────────────────────────────────
+
+
+def test_a_branch_week_by_week_says_what_each_week_is_missing(client: TestClient) -> None:
+    upload(client, "jenin-2026-10-03.csv", WEEK_1)
+    upload(client, "jenin-2026-10-10.csv", WEEK_2)
+    client.post("/closures", json=ROADS)
+    response = client.get("/aggregates/branches/jenin/weeks", params={"start": "2026-10-05", "end": "2026-10-20"})
+    assert response.status_code == 200, response.text
+    weeks = response.json()["weeks"]
+    assert [w["start"] for w in weeks] == ["2026-10-03", "2026-10-10", "2026-10-17"]  # whole weeks only
+    assert (weeks[0]["total"], weeks[0]["days_missing"], weeks[0]["closed_days"]) == ("200.00", 0, 0)
+    assert (weeks[1]["total"], weeks[1]["closed_days"], weeks[1]["hours"]) == ("20.00", 4, "22")
+    assert weeks[2]["has_figures"] is False and weeks[2]["days_missing"] == 6
+    missing = client.get("/aggregates/branches/gaza/weeks", params={"start": "2026-10-05", "end": "2026-10-20"})
+    assert missing.status_code == 404

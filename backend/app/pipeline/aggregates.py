@@ -337,3 +337,34 @@ def figure_lines(engine: Engine, branch: str, start: dt.date, end: dt.date, part
             for r in found
         ],
     }
+
+
+
+# ── A branch, week by week (M-019, D-042) ────────────────────────────────────────────
+
+
+def branch_weeks(engine: Engine, branch: str, start: dt.date, end: dt.date, now: dt.date | None = None) -> dict[str, Any] | None:
+    """One branch's figure for each whole trading week the range touches, each saying what
+    it is missing and what makes it unlike the others, so a chart can draw that on the
+    point itself rather than under it (ANSWERS §7)."""
+    now = now or today()
+    with engine.connect() as conn:
+        found = repo.branch_id(conn, branch)
+        if found is None:
+            return None
+        b = next(x for x in repo.branches(conn) if x.id == found)
+        schedules, closures = repo.schedules(conn), repo.closures(conn)
+        weeks = []
+        for first, last in periods.weeks_covering(start, end):
+            week = _period(repo.rows(conn, first, last), repo.files(conn, first, last), [b], schedules, closures,
+                           first, last, now)[b.id]
+            days = week["block"]["completeness"]["days"]
+            weeks.append({
+                "start": first.isoformat(), "end": last.isoformat(),
+                "total": week["block"]["total"], "per_hour": week["block"]["per_hour"],
+                "hours": days["hours"], "standard_hours": days["standard_hours"],
+                "days_missing": len(days["without_figures"]), "not_yet": days["not_yet"],
+                "held_rows": week["sums"]["held_rows"], "closed_days": len(days["closed"]),
+                "unverified": week["unverified"], "has_figures": week["has_figures"],
+            })
+    return {"branch": branch, "period": {"start": start.isoformat(), "end": end.isoformat()}, "weeks": weeks}

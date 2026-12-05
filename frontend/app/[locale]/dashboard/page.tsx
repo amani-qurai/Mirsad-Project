@@ -6,6 +6,8 @@ import {
 import type { Weeks } from "../../../src/api/reports";
 import { apiGet, requireUser } from "../../../src/api/server";
 import type { Branch } from "../../../src/api/uploads";
+import type { Point } from "../../../src/charts/options";
+import { Chart } from "../../../src/components/Chart";
 import { ErrorMessage } from "../../../src/components/ErrorMessage";
 import { NameList } from "../../../src/components/NameList";
 import { formatCurrency, formatDate, formatNumber, formatPercent } from "../../../src/format";
@@ -132,6 +134,10 @@ function Board({ figures, ctx }: { figures: Figures; ctx: Ctx }) {
 
       <section aria-labelledby="ranked-title">
         <h2 id="ranked-title">{t("rankedTitle")}</h2>
+        {ranked.length > 1 && (
+          <Chart kind="bar" points={rankedPoints(ranked, ctx)} name={t("chart.sales")}
+            summary={t("chart.barSummary", { count: ranked.length })} />
+        )}
         {ranked.length === 0 ? (
           <p className="notice held">{t("noneRanked")}</p>
         ) : (
@@ -155,6 +161,27 @@ function Board({ figures, ctx }: { figures: Figures; ctx: Ctx }) {
       )}
     </>
   );
+}
+
+/** The ranked branches as bars: only whole figures, each flagged on its own bar when its
+ * hours or closed days make it unlike the others (M-019, M-022). */
+function rankedPoints(ranked: BranchFigure[], ctx: Ctx): Point[] {
+  const { locale, t, names } = ctx;
+  return ranked.map((b) => {
+    const notes = b.markers.map((m) =>
+      m.code === "short_hours"
+        ? t("chart.fewerHours", { deficit: formatPercent(locale, m.deficit) })
+        : m.code === "closed_days"
+          ? t(`markers.closed_${m.period}`, { count: m.days })
+          : t("markers.hours_differ", { current: formatNumber(locale, m.current), previous: formatNumber(locale, m.previous) }),
+    );
+    return {
+      label: names.get(b.branch) ?? b.branch,
+      value: b.current.total,
+      flag: b.markers.length > 0 ? "unfair" : null,
+      note: notes.join(" · "),
+    };
+  });
 }
 
 function BranchCard({ figure, top, ctx }: { figure: BranchFigure; top: number; ctx: Ctx }) {

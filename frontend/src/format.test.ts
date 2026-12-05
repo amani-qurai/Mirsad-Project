@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCurrency, formatDate, formatList, formatListParts, formatNumber, formatPercent } from "./format";
+import { formatCompactCurrency, formatCurrency, formatDate, formatShortDate, formatList, formatListParts, formatNumber, formatPercent } from "./format";
 import { LOCALES } from "./locale";
 
 const ARABIC_INDIC = /[٠-٩۰-۹]/;
@@ -50,5 +50,22 @@ describe("shared Intl helpers (NN-4)", () => {
     const parts = formatListParts("en", ["جنين", "سلفيت"]);
     expect(parts.filter((p) => p.type === "element").map((p) => p.value)).toEqual(["جنين", "سلفيت"]);
     expect(parts.map((p) => p.value).join("")).toBe(formatList("en", ["جنين", "سلفيت"]));
+  });
+});
+
+describe("an axis tick", () => {
+  it("is money in short, with Western digits in both locales", () => {
+    expect(formatCompactCurrency("en", 250000)).toBe("₪250K");
+    expect(formatCompactCurrency("en", 1250)).toBe("₪1.3K");
+    expect(formatCompactCurrency("ar", 250000)).not.toMatch(ARABIC_INDIC);
+    expect(formatCompactCurrency("ar", 250000)).toContain("250");
+  });
+});
+
+describe("an axis day", () => {
+  it("is short, with no direction marks to scatter", () => {
+    expect(formatShortDate("en", "2026-11-07")).toBe("Nov 7");
+    expect(formatShortDate("ar", "2026-11-07")).not.toMatch(/[\u200e\u200f\u061c]/);
+    expect(formatShortDate("ar", "2026-11-07")).toContain("7");
   });
 });
