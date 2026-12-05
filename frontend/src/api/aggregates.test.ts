@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addDays, allLines, orderedMarkers, isPart, labelledCells, branchLines, chosenRange, direction, isDay, latestStarted, presets, todayIn,
+  addDays, allLines, orderedMarkers, weekPoint, type BranchWeek, isPart, labelledCells, branchLines, chosenRange, direction, isDay, latestStarted, presets, todayIn,
   type AllBlock, type BranchBlock,
 } from "./aggregates";
 
@@ -179,5 +179,31 @@ describe("fairness markers", () => {
       { code: "hours_differ", current: "22", previous: "66" },
     ]);
     expect(ordered.map((m) => m.code)).toEqual(["hours_differ", "closed_days", "short_hours"]);
+  });
+});
+
+describe("a week on the chart", () => {
+  const week = (over: Partial<BranchWeek> = {}): BranchWeek => ({
+    start: "2026-10-10", end: "2026-10-16", total: "20.00", per_hour: "0.91", hours: "22", standard_hours: "22",
+    days_missing: 0, not_yet: 0, held_rows: 0, closed_days: 0, unverified: false, has_figures: true, ...over,
+  });
+
+  it("is plain when whole", () => {
+    expect(weekPoint(week())).toEqual({ value: "20.00", flag: null, notes: [] });
+  });
+
+  it("is unfair to set beside the others when days were closed", () => {
+    expect(weekPoint(week({ closed_days: 4 }))).toEqual({ value: "20.00", flag: "unfair", notes: ["closed"] });
+  });
+
+  it("is a gap marked incomplete when days are missing or money waits, never a low point", () => {
+    expect(weekPoint(week({ days_missing: 2, closed_days: 1 }))).toMatchObject({ value: null, flag: "incomplete" });
+    expect(weekPoint(week({ held_rows: 3, total: "0.00" }))).toEqual({ value: null, flag: "incomplete", notes: ["held"] });
+  });
+
+  it("is a gap, never a zero, when nothing usable arrived", () => {
+    expect(weekPoint(week({ has_figures: false, total: "0.00", days_missing: 6 }))).toEqual({
+      value: null, flag: "incomplete", notes: ["noFigures"],
+    });
   });
 });

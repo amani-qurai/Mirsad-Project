@@ -2,13 +2,14 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
 import {
-  PARTS, isDay, isPart, labelledCells,
-  type BranchFigure, type FigureLines, type Figures, type Part,
+  PARTS, isDay, isPart, labelledCells, weekPoint,
+  type BranchFigure, type BranchWeeks, type FigureLines, type Figures, type Part,
 } from "../../../../src/api/aggregates";
 import { apiGet, requireUser } from "../../../../src/api/server";
 import type { Branch } from "../../../../src/api/uploads";
+import { Chart } from "../../../../src/components/Chart";
 import { ErrorMessage } from "../../../../src/components/ErrorMessage";
-import { formatCurrency, formatDate, formatNumber } from "../../../../src/format";
+import { formatCurrency, formatDate, formatNumber, formatShortDate } from "../../../../src/format";
 import { Link } from "../../../../src/i18n/navigation";
 import { localeOf } from "../../../../src/locale";
 
@@ -37,10 +38,11 @@ export default async function FigureLinesPage({ params, searchParams }: Props) {
   const page = /^[1-9]\d*$/.test(asked.page ?? "") ? Number(asked.page) : 1;
   const query = `start=${range.start}&end=${range.end}`;
 
-  const [found, figures, branches] = await Promise.all([
+  const [found, figures, branches, weeks] = await Promise.all([
     apiGet<FigureLines>(`/aggregates/branches/${branch}/lines?${query}&part=${part}&page=${page}`),
     apiGet<Figures>(`/aggregates/branches?${query}`),
     apiGet<Branch[]>("/branches"),
+    apiGet<BranchWeeks>(`/aggregates/branches/${branch}/weeks?${query}`),
   ]);
   const names = new Map((branches.ok ? branches.data : []).map((b) => [b.code, b.name]));
   const name = names.get(branch) ?? branch;
@@ -57,6 +59,36 @@ export default async function FigureLinesPage({ params, searchParams }: Props) {
         <h1>{name}</h1>
         <p className="muted">{board("period", { start: formatDate(locale, range.start), end: formatDate(locale, range.end) })}</p>
       </div>
+
+      {weeks.ok && weeks.data.weeks.length > 1 && (
+        <section aria-labelledby="weeks-title" className="weeks-chart">
+          <h2 id="weeks-title">{board("chart.weeksTitle")}</h2>
+          {weeks.data.weeks.every((w) => weekPoint(w).value === null) ? (
+            <p className="notice held">{board("chart.noWholeWeek")}</p>
+          ) : (
+            <>
+              <Chart
+                kind="line"
+                name={board("chart.sales")}
+                summary={board("chart.lineSummary", { branch: name, count: weeks.data.weeks.length })}
+                points={weeks.data.weeks.map((w) => {
+                  const p = weekPoint(w);
+                  return {
+                    label: formatShortDate(locale, w.start),
+                    value: p.value,
+                    flag: p.flag,
+                    note: p.notes.map((n) => board(`chart.week.${n}`, { count: w.closed_days })).join(" · "),
+                  };
+                })}
+              />
+              <p className="muted small chart-key">
+                <span className="key unfair" /> {board("chart.keyUnfair")} <span className="key incomplete" />{" "}
+                {board("chart.keyIncomplete")}
+              </p>
+            </>
+          )}
+        </section>
+      )}
 
       {figure && (
         <nav className="parts" aria-label={t("parts")}>

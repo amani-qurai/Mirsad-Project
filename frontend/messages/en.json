@@ -122,7 +122,25 @@
       "allClosed": "Days closed in either period at:"
     },
     "perHour": "{amount} per trading hour",
-    "rankPerHour": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} per hour"
+    "rankPerHour": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} per hour",
+    "chart": {
+      "sales": "Sales",
+      "barSummary": "Bar chart of the {count} ranked branches' sales for these days, largest first. The same figures are listed below.",
+      "lineSummary": "Line chart of {branch}'s sales for each of {count} trading weeks. Hollow points are weeks unlike the others.",
+      "fewerHours": "Fewer hours: {deficit} below standard",
+      "weeksTitle": "Week by week",
+      "keyUnfair": "days closed: not like the other weeks",
+      "keyIncomplete": "missing days or waiting on an answer: left as a gap, not drawn as a low point",
+      "week": {
+        "noFigures": "No usable file this week",
+        "daysMissing": "Some trading days have no file",
+        "held": "Money waiting on an answer",
+        "notYet": "Days still to come",
+        "unverified": "Hand-recorded, not verified",
+        "closed": "Closed {count, plural, one {# trading day} other {# trading days}}"
+      },
+      "noWholeWeek": "No week in these days is whole yet, so none is drawn: each one is missing days or has money waiting on an answer. The figures below say what."
+    }
   },
   "figure": {
     "back": "All branches",
