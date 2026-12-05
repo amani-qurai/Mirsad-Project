@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  addDays, allLines, isPart, labelledCells, branchLines, chosenRange, direction, isDay, latestStarted, presets, todayIn,
+  addDays, allLines, orderedMarkers, isPart, labelledCells, branchLines, chosenRange, direction, isDay, latestStarted, presets, todayIn,
   type AllBlock, type BranchBlock,
 } from "./aggregates";
 
 function block(over: Partial<BranchBlock["completeness"]> = {}, unverified = { rows: 0, total: "0.00" }): BranchBlock {
   return {
     total: "100.00",
+    per_hour: "1.52",
     rows: 4,
     unverified,
     completeness: {
@@ -167,5 +168,16 @@ describe("days a holiday shut", () => {
     expect(branchLines(shut)).toEqual([
       { key: "closed", tone: "muted", count: 1, name: "عيد الميلاد", dates: ["2026-12-24"] },
     ]);
+  });
+});
+
+describe("fairness markers", () => {
+  it("put what changed between the periods before what the branch always carries", () => {
+    const ordered = orderedMarkers([
+      { code: "short_hours", hours: "61", standard: "66", deficit: "0.0758" },
+      { code: "closed_days", period: "current", days: 4 },
+      { code: "hours_differ", current: "22", previous: "66" },
+    ]);
+    expect(ordered.map((m) => m.code)).toEqual(["hours_differ", "closed_days", "short_hours"]);
   });
 });

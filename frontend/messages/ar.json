@@ -109,7 +109,20 @@
       "branchesDaysMissing": "أيام بلا ملف في:",
       "closed": "مغلق بسبب {name}، {count, plural, zero {لا أيام عمل} one {يوم عمل واحد} two {يومَي عمل} few {# أيام عمل} many {# يوم عمل} other {# يوم عمل}}، لا تُحسب ناقصة:"
     },
-    "openLines": "افتح الأسطر التي جاء منها هذا الرقم"
+    "openLines": "افتح الأسطر التي جاء منها هذا الرقم",
+    "markers": {
+      "label": "ما يجعل هذه المقارنة غير عادلة",
+      "short_hours": "مفتوح {hours} من {standard} ساعة قياسية في هذه الأيام (أقل بـ {deficit}): لا يُقارن مجموعه بفرع يعمل ساعات كاملة كأنهما متساويان.",
+      "closed_current": "مغلق {count, plural, zero {لا أيام عمل} one {يوم عمل واحد} two {يومَي عمل} few {# أيام عمل} many {# يوم عمل} other {# يوم عمل}} في هذه الأيام.",
+      "closed_previous": "مغلق {count, plural, zero {لا أيام عمل} one {يوم عمل واحد} two {يومَي عمل} few {# أيام عمل} many {# يوم عمل} other {# يوم عمل}} في الفترة السابقة.",
+      "hours_differ": "مفتوح {current} ساعة الآن مقابل {previous} قبلها، فالمجموعان لا يُقارنان كما هما.",
+      "perHour_up": "لكل ساعة عمل: ارتفاع{hasRate, select, yes { {rate}} other {}}.",
+      "perHour_down": "لكل ساعة عمل: انخفاض{hasRate, select, yes { {rate}} other {}}.",
+      "perHour_flat": "لكل ساعة عمل: كما كانت.",
+      "allClosed": "أيام مغلقة في إحدى الفترتين في:"
+    },
+    "perHour": "{amount} لكل ساعة عمل",
+    "rankPerHour": "المرتبة {rank} لكل ساعة"
   },
   "figure": {
     "back": "كل الفروع",

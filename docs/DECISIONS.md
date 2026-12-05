@@ -735,3 +735,29 @@ The time itself is not kept: block one counts days, and the raw row keeps the va
 **What it does not do yet.** Jenin's week in the tests still shows −90% after the closure is added, now with "closed 4 days for roads closed" beside it. Marking that comparison as unfair, hours against hours, is M-022.
 
 **New codes, both locales:** `CLOSURE_NOT_FOUND` (404), `CLOSURE_ALREADY_WITHDRAWN` (409).
+
+## D-041 — What makes a comparison unfair is said beside it; per hour sits beside the total, never instead
+
+**Decided:** 6 Dec 2026 · **By:** the team, building M-022 (extended, PROJECT-PLAN §1.9, §1.13)
+
+"When I look at a branch and see a drop, I need to know whether that branch is doing worse, or whether the comparison is unfair … say so on the chart, not underneath it" (ANSWERS §7).
+
+**Every branch figure carries `markers`**, shown in blue directly under its change, before anything else:
+
+| Marker | When | Says |
+|---|---|---|
+| `hours_differ` | The two periods had different hours (a closure, a holiday, a change of hours) | Hours now against before, and the change **per hour open** beside the change in total |
+| `closed_days` | Days closed by a holiday or closure on record, in either period | How many, and in which period |
+| `short_hours` | The branch's hours are below the standard 66 a week | Its hours, the standard, and the shortfall (Ramallah 4.55%, Hebron 7.58%, Qalqilya 9.09%, Salfit 18.18%) |
+
+Jericho (08:00–19:00) carries none: shifted, not shorter.
+
+**Both numbers, always.** Each block has `per_hour` (the total over the hours the branch was due to trade), each branch a `rank_per_hour` beside its `rank`, and each comparison a `change_per_hour` beside its `change`. The ranking stays by total: "Salfit genuinely sells less … and the absolute figure is what pays its rent" (§1.13). The screen shows the place per hour only when it differs from the place by total.
+
+**Per hour only for a whole figure.** A branch not ranked (held, days missing, nothing usable, hand-recorded) shows no per-hour figure: ₪0.00 an hour for money waiting on an answer would mislead as the total would (found on the real files: Qalqilya).
+
+**Jenin's closed week (tests):** −90% in total; open 22 hours against 66; per hour −70%. Still a fall, not a collapse, and the screen says which is which.
+
+**Every branch together** names the branches with closed days in either period.
+
+**Not seen on screen with the real files:** `hours_differ` and `closed_days`, since no closure is on record in the local copy. Both are covered by the API tests; adding one locally would leave a withdrawn row in the record for ever (D-040).

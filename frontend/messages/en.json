@@ -109,7 +109,20 @@
       "branchesDaysMissing": "Days without a file at:",
       "closed": "Closed for {name}, {count, plural, one {# trading day} other {# trading days}}, not counted as missing:"
     },
-    "openLines": "Open the lines this figure came from"
+    "openLines": "Open the lines this figure came from",
+    "markers": {
+      "label": "What makes this comparison unfair",
+      "short_hours": "Open {hours} of {standard} standard hours on these days ({deficit} fewer): its total is not set against a full-hours branch's as if they were equal.",
+      "closed_current": "Closed {count, plural, one {# trading day} other {# trading days}} in these days.",
+      "closed_previous": "Closed {count, plural, one {# trading day} other {# trading days}} in the earlier period.",
+      "hours_differ": "Open {current} hours now against {previous} before, so the totals are not like for like.",
+      "perHour_up": "Per hour open: up{hasRate, select, yes { {rate}} other {}}.",
+      "perHour_down": "Per hour open: down{hasRate, select, yes { {rate}} other {}}.",
+      "perHour_flat": "Per hour open: the same.",
+      "allClosed": "Days closed in either period at:"
+    },
+    "perHour": "{amount} per trading hour",
+    "rankPerHour": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} per hour"
   },
   "figure": {
     "back": "All branches",
