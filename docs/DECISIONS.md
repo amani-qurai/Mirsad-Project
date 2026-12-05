@@ -821,3 +821,31 @@ Jericho (08:00–19:00) carries none: shifted, not shorter.
 **Not done, and not ours alone to decide** (SECURITY-REVIEW §3): the same figures remain in git history and in six PR descriptions; and 54 of the client's product spellings are test inputs. Rewriting public history needs a force-push, which NN-10 forbids without the owner's word.
 
 **A correction to D-043:** it said nothing in the seed was copied from a real file. Fourteen product names matched hers; they are replaced in this change.
+
+## D-045 — M-027 starts early, and the delivery is checked on a clean machine before anyone is handed it
+
+**Decided:** 5 Dec 2026 · **By:** Amani, on the team's recommendation
+
+**Started early**, as M-024 was (D-043): every block-one task is in a PR, and Rania is handed the system on 12 December. A guide she or Imam follows on the day should already have been followed once.
+
+**Three documents:**
+
+- `README.md`: what Mirsad is, `docker compose up`, the two accounts, the sample year, and where everything else is.
+- `docs/DELIVERY.md`: the machine, installing, accounts, the weekly routine for each of them, backups, and a table of what goes wrong and why.
+- `docs/ACCEPTANCE.md`: the nine acceptance criteria, each with how to see it on a clean machine and its task. **Not met in block one, said there:** AC-3's threshold (block one asks rather than scores, D-018; M-013's remainder) and AC-8's automated evidence (M-025). The brief holding the criteria's original wording is not in the repository; each is taken from ADR-0001 §2, and the brief wins where they differ.
+
+**The run found three faults, fixed here:**
+
+| Found | Why | Fix |
+|---|---|---|
+| `docker compose up` failed at `npm ci` on a clean machine (AC-1) | The ECharts change in #34 rewrote `package-lock.json` with npm 11, which leaves out a nested `@swc/helpers` that npm 10 (Node 22: CI and the image) requires. The same fault as afa3465. **CI's web job has failed on #34, #35 and #36 since**, unnoticed | The lock file written by npm 10 (eight lines). `make lock` does this in a Node 22 container, so it needs no second npm on the machine |
+| The language switch dropped the page's query (AC-8) | It linked to the path alone. On a branch page, English opened on the default range, not the one chosen: the two directions showed different figures | `queryOf` keeps every query value; tested |
+| «خصمنا عمود الخصم من 9 صفًا» | The count was outside a plural form | An ICU plural, in both locales |
+
+**The lock-file fault is fixed here, at the end of the chain, not in #34.** Each PR in the chain still fails CI's web job until this one is merged in; fixing #34 too needs a push to it, which is the owner's call.
+
+**`make backup`** writes the whole database to `~/mirsad-backups`, outside the repository: a backup holds the client's real files (NN-11). A test pins where it writes.
+
+**A test keeps the guides honest:** every `make` target and `app.manage` command they name exists, and every document they link to is there.
+
+**Not covered by the run:** Safari and Firefox (a `Secure` cookie on plain `http://localhost`), a real file uploaded by hand, and restoring a backup on a second machine.

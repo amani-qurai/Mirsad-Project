@@ -7,7 +7,7 @@ DATABASE_URL ?= postgresql://mirsad:$(or $(POSTGRES_PASSWORD),mirsad-local)@127.
 export DATABASE_URL
 
 .DEFAULT_GOAL := help
-.PHONY: help up down logs ps install migrate user seed test test-api test-web check-locales check-public typecheck build ci
+.PHONY: help up down logs ps install lock migrate user seed backup test test-api test-web check-locales check-public typecheck build ci
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -28,6 +28,10 @@ install: ## Install backend and web dependencies locally
 	$(PYTHON) -m pip install -e 'backend[dev]'
 	cd frontend && npm ci
 
+lock: ## Rewrite frontend/package-lock.json with npm 10, as CI and the image install it
+	docker run --rm -v "$(CURDIR)/frontend:/app" -w /app node:22-alpine \
+	  sh -c 'npm install --package-lock-only --ignore-scripts --no-audit --no-fund && npm ci --dry-run >/dev/null'
+
 migrate: ## Bring the database schema up to date (Alembic)
 	cd backend && ../$(PYTHON) -m alembic upgrade head
 
@@ -36,6 +40,14 @@ user: ## Create an account: make user USERNAME=rania ROLE=resolver NAME="ران�
 
 seed: ## Load a year of synthetic branch files into an empty database (M-024)
 	cd backend && ../$(PYTHON) -m app.manage seed
+
+# Outside the repository on purpose: a backup holds the client's real files (NN-11).
+BACKUP_DIR ?= $(HOME)/mirsad-backups
+
+backup: ## Copy the whole database to BACKUP_DIR (~/mirsad-backups), one dated file; the stack must be up
+	mkdir -p "$(BACKUP_DIR)"
+	docker compose exec -T db pg_dump -U mirsad -d mirsad --format=custom > "$(BACKUP_DIR)/mirsad-$$(date +%Y-%m-%d-%H%M).dump"
+	@ls -lh "$(BACKUP_DIR)" | tail -1
 
 test: test-api test-web check-locales check-public ## Run every test
 
