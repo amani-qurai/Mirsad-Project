@@ -249,7 +249,7 @@ Every amount in the six weeks is plain (`457.93`, `-570.65`, `647`). The parser 
 
 **Every count in the report now has its worth beside it**: in totals, held from totals, rejected, and in totals but outside product figures. *"This branch's total includes 34 rows with no product, worth ILS 2,100"* can now be written from the report.
 
-**Result on six weeks:** nothing unreadable or ambiguous. ILS 9,663,356.01 in branch totals before returns and VAT are handled; ILS 205,860.42 held from totals (Ramallah week 4); ILS 38,336.11 in rejected rows.
+**Result on six weeks:** nothing unreadable or ambiguous. The branch totals, the money held from them (Ramallah week 4) and the money in rejected rows all add up to the agora. *(Amounts removed in M-026: the client's figures do not belong in a public repository, D-044.)*
 
 ## D-020 — Returns: flipped where the till says RTN, recorded every time
 
@@ -261,7 +261,7 @@ Every amount in the six weeks is plain (`457.93`, `-570.65`, `647`). The parser 
 - Only `RTN` is recognised. Another word (`refund`, `مرتجع`) is not assumed to mean the same until it is seen in a file and confirmed here.
 - **A file with 50 or more sales and no refunds at all** → `FILE_NO_RETURNS`, a warning: the figures stand, with the caveat that refunds may be recorded elsewhere or not at all.
 
-**Result on six weeks:** 98 `RTN` rows flipped (Jericho 52, Salfit 46). Branch totals fell by ILS 99,974.70, which is twice the refunds: read naively, they had been added as sales instead of subtracted. **All six Tulkarem files have no refunds** and are flagged; no other file is.
+**Result on six weeks:** 98 `RTN` rows flipped (Jericho 52, Salfit 46). Branch totals fell by exactly twice the refunds: read naively, they had been added as sales instead of subtracted. **All six Tulkarem files have no refunds** and are flagged; no other file is.
 
 ## D-021 — Qalqilya's VAT waits for one decision; Jenin's discount is deducted and stated
 
@@ -283,9 +283,9 @@ Every amount in the six weeks is plain (`457.93`, `-570.65`, `647`). The parser 
 **Why VAT is held but discount is applied:** the discount is a figure the file itself provides. The VAT correction is a figure *we* would supply, about a branch the owner believes is consistent — and has been, only because of a correction made by hand. That is precisely the decision she should see being made.
 
 **Result on six weeks:**
-- **No VAT decision:** all six Qalqilya files held — ILS 612,000 visible as held from totals. Branch totals ILS 8,933,974.44.
-- **After `add_vat("qalqilya")`:** Qalqilya ILS 710,256.96 with VAT; one file held (Ramallah week 4). Branch totals **ILS 9,644,231.40**.
-- **Jenin:** discount deducted on 404 rows (392 sales, 12 refunds), ILS 18,000-plus in total, stated per file.
+- **No VAT decision:** all six Qalqilya files held, their money visible as held from totals.
+- **After `add_vat("qalqilya")`:** Qalqilya counted with VAT added; one file held (Ramallah week 4).
+- **Jenin:** discount deducted on 404 rows (392 sales, 12 refunds), stated per file.
 
 ## D-022 — The block-one PR chain merges without a recorded review
 
@@ -293,7 +293,7 @@ Every amount in the six weeks is plain (`457.93`, `-570.65`, `647`). The parser 
 
 PRs #2–#11 (planning docs, M-008, M-009, M-005, M-006, M-004, M-013, M-011, M-017) are merged into `main` in order without an approving review on GitHub. CLAUDE.md non-negotiable 10 says never merge without review, and the reviewer named above is Imam. Amani judged the team agreed on this chain and chose not to wait for a formal review.
 
-**What this leaves unchecked:** D-018 to D-021 were decided by Amani alone and now reach `main` without a second reader — in particular D-021, which holds Qalqilya's ILS 612,000 from totals until a VAT decision is made.
+**What this leaves unchecked:** D-018 to D-021 were decided by Amani alone and now reach `main` without a second reader — in particular D-021, which holds Qalqilya's money from totals until a VAT decision is made.
 
 **Revisit if:** Imam reviews the merged chain and disagrees with any of D-018 to D-021 — fix forward on a new task branch. This entry is not a precedent: later PRs go back to review before merge.
 
@@ -465,10 +465,10 @@ PRs #2–#11 (planning docs, M-008, M-009, M-005, M-006, M-004, M-013, M-011, M-
 
 | Step | Rows in totals | Branch totals (ILS) |
 |---|---|---|
-| Uploaded | 20,921 | 8,933,974.44 (the CLI figure: the Jenin copy is counted once) |
-| VAT answered for Qalqilya | 22,585 | **9,644,231.40** (D-021's figure exactly) |
-| Ramallah's date format confirmed | 23,080 | 9,850,091.82 |
-| VAT answer taken back | 21,416 | 9,139,834.86 (= the line above minus Qalqilya's 710,256.96) |
+| Uploaded | 20,921 | the CLI figure, to the agora (the Jenin copy is counted once) |
+| VAT answered for Qalqilya | 22,585 | D-021's figure exactly |
+| Ramallah's date format confirmed | 23,080 | higher by Ramallah's held week |
+| VAT answer taken back | 21,416 | the line above minus Qalqilya's, exactly |
 
 **New codes, both locales:** `VAT_QUESTION_NOT_OPEN`, `DATE_FORMAT_QUESTION_NOT_OPEN` (409), `BRANCH_NOT_FOUND` (404).
 
@@ -563,7 +563,7 @@ Within one step, the file with the most money missing from the totals comes firs
 
 **How dates were read is said once per file** (`dates_inferred_rows`). It is not counted with the warnings that need a person, as D-016 asked to revisit. `rows_needing_a_look` leaves it out. In the week's codes it is marked `informational` and listed last.
 
-**On the real files (week of 1 November):** Qalqilya first (held, ILS 116,731.15 waiting on VAT). Then nine files with rejected rows (29 rows, ILS 8,300.96 between them). Then Rafidia, which has only product questions. No branch missing. 135 rows need a look, apart from 3,257 rows whose dates were inferred.
+**On the real files (week of 1 November):** Qalqilya first (held, waiting on VAT). Then nine files with rejected rows (29 rows between them). Then Rafidia, which has only product questions. No branch missing. 135 rows need a look, apart from 3,257 rows whose dates were inferred.
 
 **New code, both locales:** `WEEK_NOT_FOUND` (404).
 
@@ -623,7 +623,7 @@ The time itself is not kept: block one counts days, and the raw row keeps the va
 
 **For later tasks:** M-018 aggregates and M-020 rankings read the same marker (`unverified_source()` in `repositories/uploads.py`) and must leave these rows out of every comparison and ranking; the indicative total appears only on the branch's own figure.
 
-**Real files, week of 1 November:** branch totals ₪1,424,662.21 without Tulkarem, and Tulkarem's ₪81,916.73 stated beside them (together the ₪1,506,578.94 before this change).
+**Real files, week of 1 November:** branch totals without Tulkarem, and Tulkarem's stated beside them, together equal to the total before this change, to the agora.
 
 ## D-035 — Branch figures for any range: ranked only when whole, compared only when fair
 
@@ -644,7 +644,7 @@ The time itself is not kept: block one counts days, and the raw row keeps the va
 
 **A row whose date could not be read is placed by its file.** It may belong to any day the file covers, so it is stated for every range the file touches. Stating it twice is honest; leaving it out of both is not.
 
-**Ranked only when whole.** A branch is left out of the ranking, and listed after it with the reason, when its figure is hand-recorded (`unverified`), it sent nothing usable (`no_figures`), a trading day has no file (`days_missing`), or money is held out of its total (`held`). Product questions do not stop a ranking: those rows are in the total already. Found on the real files: Qalqilya was tenth at ₪0, with ₪116,731.15 waiting on the VAT answer. A branch at the bottom because of a broken file is the failure that nearly closed one.
+**Ranked only when whole.** A branch is left out of the ranking, and listed after it with the reason, when its figure is hand-recorded (`unverified`), it sent nothing usable (`no_figures`), a trading day has no file (`days_missing`), or money is held out of its total (`held`). Product questions do not stop a ranking: those rows are in the total already. Found on the real files: Qalqilya was tenth at ₪0, with its whole week waiting on the VAT answer. A branch at the bottom because of a broken file is the failure that nearly closed one.
 
 **A change is given only when fair**, otherwise the reason: `unverified`, `not_open` (the branch opened inside the comparison period: no −100% against days it did not exist, IMPACT §3.4), `no_trading_days`, `days_missing`, `held`. A rate is given only against a positive figure. All branches together give a change only when every branch is whole on both sides.
 
@@ -652,7 +652,7 @@ The time itself is not kept: block one counts days, and the raw row keeps the va
 
 **New code, both locales:** `RANGE_INVALID` (400), a range that ends before it starts. The interface now shows `start`, `end` and `week` in an error as days.
 
-**Real files, 1–7 November:** nine branches ranked, from Hebron ₪221,644.75 to Salfit ₪88,815.94, each compared with 25–31 October; Qalqilya held, Tulkarem unverified; all branches ₪1,424,662.21, with the change withheld while Qalqilya's money is held.
+**Real files, 1–7 November:** nine branches ranked, from Hebron down to Salfit, each compared with 25–31 October; Qalqilya held, Tulkarem unverified; the all-branches change withheld while Qalqilya's money is held.
 
 ## D-036 — The branches screen: what needs attention first, and each figure with what it is missing
 
@@ -802,3 +802,22 @@ Jericho (08:00–19:00) carries none: shifted, not shorter.
 **A fresh database only.** If any upload exists, seeding is refused: nothing is deleted to make room (NN-7). Accounts are not seeded; passwords never live in a file (`make user`).
 
 **Measured:** 559 files and about 29,000 lines in 33 seconds. On first open: 145 product questions over 16,480 lines (Arabic and English names are never matched to each other, D-018, so the queue is large and honest), Qalqilya's VAT question on 52 files, Ramallah's date-format question, and the week of 28 November ranks nine branches with Qalqilya held and Tulkarem unverified.
+
+## D-044 — The repository is public: the client's figures leave the documents, and a gate keeps them out
+
+**Decided:** 6 Dec 2026 · **By:** the team, building M-026 (`docs/SECURITY-REVIEW.md`)
+
+**Found:** the decisions log quoted the client's real totals as evidence — six weeks of branch totals, Qalqilya's held money, single-week branch totals — in a public repository. NN-11 says no real client data; a figure from her files is her data.
+
+**Done here:**
+
+- The amounts are removed from the log; each result is kept as a relation ("to the agora", "exactly twice the refunds", "together equal to the total before").
+- **`scripts/check_public_repo.py`**, in CI and `make test`: fails on an amount of ten thousand or more, written with separators, with agorot or a currency mark, in any tracked Markdown file. Worked examples (the client's "worth ILS 2,100"), our own costs (hosting) and counts of rows pass.
+- The seed's product names no longer match any of the client's (fourteen did); D-043's "nothing is copied" is now true, and checked.
+- Three security fixes: failed sign-ins are limited (five per name, fifteen minutes; two scrypt checks at once); a zip that unpacks past 200 MB is refused unread; security headers on every page. ECharts goes from 5.6.0 to 6.1.0 for an XSS advisory.
+
+**New codes, both locales:** `AUTH_TOO_MANY_ATTEMPTS` (429), `FILE_UNPACKS_TOO_LARGE` (rejected, file level).
+
+**Not done, and not ours alone to decide** (SECURITY-REVIEW §3): the same figures remain in git history and in six PR descriptions; and 54 of the client's product spellings are test inputs. Rewriting public history needs a force-push, which NN-10 forbids without the owner's word.
+
+**A correction to D-043:** it said nothing in the seed was copied from a real file. Fourteen product names matched hers; they are replaced in this change.

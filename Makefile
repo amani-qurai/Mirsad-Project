@@ -7,7 +7,7 @@ DATABASE_URL ?= postgresql://mirsad:$(or $(POSTGRES_PASSWORD),mirsad-local)@127.
 export DATABASE_URL
 
 .DEFAULT_GOAL := help
-.PHONY: help up down logs ps install migrate user seed test test-api test-web check-locales typecheck build ci
+.PHONY: help up down logs ps install migrate user seed test test-api test-web check-locales check-public typecheck build ci
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -37,7 +37,7 @@ user: ## Create an account: make user USERNAME=rania ROLE=resolver NAME="ران�
 seed: ## Load a year of synthetic branch files into an empty database (M-024)
 	cd backend && ../$(PYTHON) -m app.manage seed
 
-test: test-api test-web check-locales ## Run every test
+test: test-api test-web check-locales check-public ## Run every test
 
 test-api: ## Backend tests (the schema tests need `make up` or a running db)
 	cd backend && ../$(PYTHON) -m pytest -q
@@ -47,6 +47,9 @@ test-web: ## Web tests
 
 check-locales: ## ar.json and en.json carry the same keys (NN-1)
 	$(PYTHON) scripts/check_locale_parity.py
+
+check-public: ## No figure that looks like the client's money in a document (NN-11)
+	$(PYTHON) scripts/check_public_repo.py
 
 typecheck: ## TypeScript check
 	cd frontend && npm run -s typecheck

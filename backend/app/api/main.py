@@ -33,6 +33,7 @@ STATUS = {
     ErrorCode.AUTH_REQUIRED: 401,
     ErrorCode.AUTH_INVALID: 401,
     ErrorCode.AUTH_FORBIDDEN: 403,
+    ErrorCode.AUTH_TOO_MANY_ATTEMPTS: 429,
     ErrorCode.UPLOAD_NOT_FOUND: 404,
     ErrorCode.WEEK_NOT_FOUND: 404,
     ErrorCode.RANGE_INVALID: 400,

@@ -115,3 +115,34 @@ def test_passwords_are_hashed_with_their_parameters() -> None:
     assert verify_password("a long synthetic password", stored)
     assert not verify_password("a long synthetic passworD", stored)
     assert not verify_password("anything", "not-a-hash")
+
+
+# ── Failed sign-ins (M-026) ──────────────────────────────────────────────────────
+
+
+def test_five_wrong_passwords_lock_the_account_for_a_while_and_say_so(database_url: str) -> None:
+    from app.api import auth
+    from app.config import LOGIN_MAX_FAILURES
+    from tests.db.test_upload import PASSWORD, signed_in_client
+
+    auth.throttle._failures.clear()
+    with signed_in_client("rania") as signed:  # makes the account
+        signed.post("/auth/logout")
+    from app.api.main import app
+    from fastapi.testclient import TestClient
+
+    browser = TestClient(app, base_url="https://testserver")
+    try:
+        for _ in range(LOGIN_MAX_FAILURES):
+            wrong = browser.post("/auth/login", json={"username": "rania", "password": "not-it"})
+            assert wrong.status_code == 401
+        locked = browser.post("/auth/login", json={"username": "rania", "password": PASSWORD})
+        assert locked.status_code == 429
+        assert locked.json()["error"] == {"code": "AUTH_TOO_MANY_ATTEMPTS", "context": {"minutes": 15}}
+        # A name with no account is refused the same way after as many guesses: the lock
+        # says nothing about who has an account.
+        for _ in range(LOGIN_MAX_FAILURES):
+            browser.post("/auth/login", json={"username": "nobody", "password": "x"})
+        assert browser.post("/auth/login", json={"username": "nobody", "password": "x"}).status_code == 429
+    finally:
+        auth.throttle._failures.clear()

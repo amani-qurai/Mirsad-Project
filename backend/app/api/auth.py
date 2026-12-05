@@ -15,19 +15,22 @@ what and when" no longer rests on a name typed into a request.
 
 from __future__ import annotations
 
+import datetime as dt
+import math
 from dataclasses import dataclass
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Cookie, Depends, Response
 from pydantic import BaseModel, StringConstraints
 
-from app.config import SECURE_COOKIES, SESSION_COOKIE, SESSION_DAYS
+from app.config import LOGIN_LOCK_MINUTES, LOGIN_MAX_FAILURES, SECURE_COOKIES, SESSION_COOKIE, SESSION_DAYS
 from app.db import engine
 from app.errors import ErrorCode, MirsadError
 from app.repositories import users as repo
-from app.security import DUMMY_HASH, new_token, token_hash, verify_password
+from app.security import DUMMY_HASH, SCRYPT_SLOTS, LoginThrottle, new_token, token_hash, verify_password
 
 router = APIRouter(prefix="/auth")
+throttle = LoginThrottle(LOGIN_MAX_FAILURES, dt.timedelta(minutes=LOGIN_LOCK_MINUTES))
 
 
 @dataclass(frozen=True)
@@ -72,12 +75,20 @@ class Login(BaseModel):
 
 @router.post("/login")
 def login(body: Login, response: Response) -> dict[str, Any]:
+    # Too many wrong guesses for this name: refused before any password work (M-026). The
+    # same for a name that does not exist, so the refusal says nothing about who has an account.
+    wait = throttle.wait(body.username)
+    if wait is not None:
+        raise MirsadError(ErrorCode.AUTH_TOO_MANY_ATTEMPTS, {"minutes": max(1, math.ceil(wait.total_seconds() / 60))})
     with engine().begin() as conn:
         found = repo.by_username(conn, body.username)
         # The same answer, after the same work, for an unknown name and a wrong password.
-        valid = verify_password(body.password, found.password_hash if found else DUMMY_HASH)
+        with SCRYPT_SLOTS:
+            valid = verify_password(body.password, found.password_hash if found else DUMMY_HASH)
         if found is None or not valid or found.disabled_at is not None:
+            throttle.failed(body.username)
             raise MirsadError(ErrorCode.AUTH_INVALID, {})
+        throttle.succeeded(body.username)
         token = new_token()
         repo.start_session(conn, found.id, token_hash(token), SESSION_DAYS)
     response.set_cookie(
