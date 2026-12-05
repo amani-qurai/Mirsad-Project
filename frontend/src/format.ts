@@ -43,8 +43,10 @@ export function formatCurrency(locale: Locale, value: Amount): string {
 }
 
 /** Money as an axis tick: ₪250K, «‏250 ألف ₪». Never for a figure a person reads as the amount. */
+// `minimumFractionDigits: 0`: without it Node 22 (CI and the image) keeps the shekel's two
+// decimals as a floor and writes «₪250.0K» where Node 26 writes «₪250K» (D-045).
 export function formatCompactCurrency(locale: Locale, value: Amount): string {
-  return (numberFormat(locale, { style: "currency", currency: MARKET.currency, notation: "compact", maximumFractionDigits: 1 })
+  return (numberFormat(locale, { style: "currency", currency: MARKET.currency, notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 })
     .format as DecimalFormat)(value);
 }
 
