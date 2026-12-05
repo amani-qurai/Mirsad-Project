@@ -171,5 +171,6 @@ The steps above were run on a fresh clone of the branch, into empty Docker volum
 | One product answer, then taken back | The answer settled its spelling in every branch and week; taking it back reopened its lines and kept the answer on record as taken back, both under rania. (The first click landed on the question below the intended one, because the page had moved: what taking an answer back is for) |
 | Language switch on a branch page | **Lost the chosen range**: English opened on a different period from the Arabic page (D-045). Fixed; after the fix both languages show the same range and the same figure, mirrored, the chart included |
 | Arabic text | «خصمنا عمود الخصم من 9 صفًا» did not agree with its number (D-045). Fixed |
+| CI, once the lock file was fixed | One test failed on Node 22: axis money read «₪250.0K», not «₪250K», and the image runs Node 22 (D-045). Fixed |
 
 Not covered by this run: Safari and Firefox; a real branch file uploaded by hand (the seed goes through the same path); restoring a backup onto a second machine.

@@ -842,7 +842,11 @@ Jericho (08:00–19:00) carries none: shifted, not shorter.
 | The language switch dropped the page's query (AC-8) | It linked to the path alone. On a branch page, English opened on the default range, not the one chosen: the two directions showed different figures | `queryOf` keeps every query value; tested |
 | «خصمنا عمود الخصم من 9 صفًا» | The count was outside a plural form | An ICU plural, in both locales |
 
-**The lock-file fault is fixed here, at the end of the chain, not in #34.** Each PR in the chain still fails CI's web job until this one is merged in; fixing #34 too needs a push to it, which is the owner's call.
+**Fixed at its source too.** On Amani's word the lock-file fix went onto #34 itself and was merged up through #35, #36 and here.
+
+**Behind it, a second fault the red CI had been hiding.** Once `npm ci` passed, one test failed on Node 22: an axis tick read «₪250.0K» there and «₪250K» on Node 26, where the tests were written. Node 22's number formatting keeps the shekel's two decimals as a floor under compact notation. The web image runs Node 22, so the delivered chart would have shown «.0» on every round tick. `minimumFractionDigits: 0` (M-019's `formatCompactCurrency`), fixed on #34 and merged up; the web suite passes on both Node versions.
+
+**The lesson for the chain:** a red CI job that nobody opens hides the next fault behind the first. Each PR's checks are read before it is handed on.
 
 **`make backup`** writes the whole database to `~/mirsad-backups`, outside the repository: a backup holds the client's real files (NN-11). A test pins where it writes.
 
