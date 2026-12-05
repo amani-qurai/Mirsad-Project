@@ -784,3 +784,21 @@ Jericho (08:00–19:00) carries none: shifted, not shorter.
 **Weeks are whole, Saturday to Friday** (`weeks_covering`): a week cut off at the edge of a range would draw as a fall it never had.
 
 **Evidence:** screenshots in both directions (branches bar chart; Nablus, 3 October to 7 November, line chart).
+
+## D-043 — M-024 starts before block two, and the seed is a year of synthetic files fed through the real pipeline
+
+**Decided:** 6 Dec 2026 · **By:** Amani, on the team's recommendation
+
+**Started early.** PROJECT-PLAN §7 places M-024 to M-027 in block two (from 4 January, D-002). Every block-one task is already in a PR (#12 to #34) waiting for review, the seed is on the "never cut" list, and it gives the reviewer full screens without the client's files. Nothing in block one waits on it.
+
+**`make seed`** (`python -m app.manage seed`): 52 weeks of files for the eleven branches, ending with the week of 28 November 2026, generated in `app/seed` and loaded **through the same store-then-read path as an upload** (`app/seed/load.py`), one at a time in the order they would arrive. Nothing is written around the pipeline, so the screens show what the pipeline made of them. Each file is stored as uploaded by `seed`, never by a person.
+
+**Faults, per branch, as RANIA-MEETING lists them:** Ramallah's MM/DD-to-DD/MM change at a till update (17 October), and its numbers restarting; Hebron's Arabic-Indic digits in half the dates; Jenin's Windows-1256 with Arabic-Indic digits lost as "?", its discount column, a week sent twice byte for byte, and eleven days shut in October with no file for the week it was closed all week; Tulkarem's Word table from August; Qalqilya's pre-VAT amounts; Bethlehem's semicolon CSV named `.xls`, shut for Christmas 2025; Jericho's "5 Oct 2026" dates and RTN refunds; Salfit's two-digit years, opening in March. And across them: lines with no product (3%), no date or no amount, a line exported twice, a spelling the catalogue has not seen, a code on the wrong name.
+
+**Synthetic only (NN-11):** thirty household products with invented prices, named as a shop would write them in Arabic and in English. Nothing is copied from a real file; the real exports were read only for their shapes (headers, date patterns, encodings).
+
+**Deterministic:** the same seed makes the same bytes, Office files included (their internal dates are fixed), so a test can pin them.
+
+**A fresh database only.** If any upload exists, seeding is refused: nothing is deleted to make room (NN-7). Accounts are not seeded; passwords never live in a file (`make user`).
+
+**Measured:** 559 files and about 29,000 lines in 33 seconds. On first open: 145 product questions over 16,480 lines (Arabic and English names are never matched to each other, D-018, so the queue is large and honest), Qalqilya's VAT question on 52 files, Ramallah's date-format question, and the week of 28 November ranks nine branches with Qalqilya held and Tulkarem unverified.
