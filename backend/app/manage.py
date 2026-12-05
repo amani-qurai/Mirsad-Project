@@ -3,6 +3,7 @@
     python -m app.manage create-user rania --role resolver --name "رانيا"
     python -m app.manage set-password rania
     python -m app.manage seed              # a year of synthetic files, into an empty database
+    python -m app.manage sample-file nablus 2026-11-28 > nablus-2026-11-28.xlsx
 
 Or from the repository root: ``make user USERNAME=rania ROLE=resolver NAME="رانيا"``.
 """
@@ -43,7 +44,14 @@ def main(argv: list[str]) -> int:
                       help="the Saturday the last week starts on")
     seed.add_argument("--weeks", type=int, default=52)
     seed.add_argument("--scale", type=float, default=1.0, help="lines per week, relative to the default")
+    sample = commands.add_parser("sample-file",
+                                 help="write one synthetic branch file to standard output, to upload by hand (M-025)")
+    sample.add_argument("branch")
+    sample.add_argument("week", type=dt.date.fromisoformat, help="the Saturday the week starts on")
     args = parser.parse_args(argv)
+
+    if args.command == "sample-file":
+        return _sample_file(args.branch, args.week)
 
     if args.command == "seed":
         return _seed(args.last_week, args.weeks, args.scale)
@@ -72,6 +80,24 @@ def _seed(last_week: dt.date, weeks: int, scale: float) -> int:
     except NotEmpty:
         sys.exit("The database already holds uploads. Seed a fresh one: nothing is deleted to make room.")
     print(f"Loaded {len(files)} synthetic files. Create the two accounts with `make user`.")
+    return 0
+
+
+def _sample_file(branch: str, week: dt.date) -> int:
+    """One branch's synthetic file for one week, as the seed would make it: bytes on standard
+    output, its name on standard error. Nothing is stored; uploading it is the point."""
+    from app.seed import BRANCHES, generate
+
+    if branch not in {b.code for b in BRANCHES}:
+        sys.exit(f"There is no branch {branch}. Known: {', '.join(b.code for b in BRANCHES)}.")
+    try:
+        files = generate(week, 1, only=(branch,))
+    except ValueError as error:
+        sys.exit(str(error))
+    if not files:
+        sys.exit(f"{branch} sends no file for the week of {week.isoformat()}.")
+    print(files[0].name, file=sys.stderr)
+    sys.stdout.buffer.write(files[0].data)
     return 0
 
 

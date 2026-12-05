@@ -152,6 +152,10 @@ docker compose exec -T db pg_restore -U mirsad -d mirsad --no-owner < ~/mirsad-b
 
 Logs: `docker compose logs api` and `docker compose logs web`.
 
+**To check a machine end to end**, where Node 22 is installed: `make e2e`. It starts its own empty stack on other ports, signs in as both roles with a password made for the run, uploads a synthetic week in each language, and removes the stack afterwards. The data on the machine is not touched.
+
+**To try an upload by hand** without a real branch file: `docker compose exec -T api python -m app.manage sample-file nablus 2026-11-28 > nablus-2026-11-28.xlsx` writes one synthetic week for that branch.
+
 ---
 
 ## 7. The clean-machine run

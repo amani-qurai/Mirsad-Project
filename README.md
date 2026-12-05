@@ -71,6 +71,8 @@ make up
 make test
 ```
 
+`make e2e` runs one happy path per locale in a real browser (Playwright), on a separate empty stack it starts and removes; screenshots of every screen in both directions land in `e2e/test-results`. CI runs it on every PR.
+
 `make help` lists every target. Contributors read `CLAUDE.md` first.
 
 **The lock file is npm 10's.** CI and the Docker image install with npm 10 (Node 22), which refuses a `package-lock.json` written by npm 11. After changing a dependency, run `make lock`; it rewrites the lock file with npm 10 in a container.

@@ -1,0 +1,12 @@
+{
+  "name": "mirsad-e2e",
+  "private": true,
+  "description": "One happy path per locale, in a real browser, against the stack `docker compose up` starts (M-025).",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^22.20.5"
+  }
+}
