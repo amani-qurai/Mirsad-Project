@@ -2,6 +2,7 @@
 
     python -m app.manage create-user rania --role resolver --name "رانيا"
     python -m app.manage set-password rania
+    python -m app.manage seed              # a year of synthetic files, into an empty database
 
 Or from the repository root: ``make user USERNAME=rania ROLE=resolver NAME="رانيا"``.
 """
@@ -9,6 +10,7 @@ Or from the repository root: ``make user USERNAME=rania ROLE=resolver NAME="را
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import getpass
 import sys
 
@@ -36,7 +38,15 @@ def main(argv: list[str]) -> int:
     create.add_argument("--name", required=True, help="the name shown in the interface")
     reset = commands.add_parser("set-password")
     reset.add_argument("username")
+    seed = commands.add_parser("seed", help="load a year of synthetic branch files (M-024)")
+    seed.add_argument("--last-week", type=dt.date.fromisoformat, default=dt.date(2026, 11, 28),
+                      help="the Saturday the last week starts on")
+    seed.add_argument("--weeks", type=int, default=52)
+    seed.add_argument("--scale", type=float, default=1.0, help="lines per week, relative to the default")
     args = parser.parse_args(argv)
+
+    if args.command == "seed":
+        return _seed(args.last_week, args.weeks, args.scale)
 
     # Developer console, not user-facing: English is fine here (NN-1 covers the interface).
     password_hash = hash_password(_password())
@@ -49,6 +59,19 @@ def main(argv: list[str]) -> int:
             sys.exit(f"There is no user {args.username}.")
         else:
             print(f"Password changed for {args.username}.")
+    return 0
+
+
+def _seed(last_week: dt.date, weeks: int, scale: float) -> int:
+    from app.seed import generate
+    from app.seed.load import NotEmpty, load
+
+    files = generate(last_week, weeks, scale=scale)
+    try:
+        load(engine(), files, lambda i, n, name: print(f"[{i}/{n}] {name}", flush=True))
+    except NotEmpty:
+        sys.exit("The database already holds uploads. Seed a fresh one: nothing is deleted to make room.")
+    print(f"Loaded {len(files)} synthetic files. Create the two accounts with `make user`.")
     return 0
 
 
