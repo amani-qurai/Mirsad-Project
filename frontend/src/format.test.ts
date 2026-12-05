@@ -56,6 +56,7 @@ describe("shared Intl helpers (NN-4)", () => {
 describe("an axis tick", () => {
   it("is money in short, with Western digits in both locales", () => {
     expect(formatCompactCurrency("en", 250000)).toBe("₪250K");
+    expect(formatCompactCurrency("en", 1250)).toBe("₪1.3K");
     expect(formatCompactCurrency("ar", 250000)).not.toMatch(ARABIC_INDIC);
     expect(formatCompactCurrency("ar", 250000)).toContain("250");
   });
