@@ -103,6 +103,8 @@ Usernames are never deleted or renamed: every answer is recorded under the name 
 2. Any figure opens to the lines it came from, each exactly as it arrived in its file. The lines add up to the figure. This is also where rejected lines are read, each with its reason: the weekly report counts them, a branch's figure lists them.
 3. **Closures.** A day a branch was shut (a strike, a closure, a holiday not on the calendar) can be recorded weeks later. Every figure redraws; nothing is deleted. A closure recorded by mistake is withdrawn, with who and when.
 
+**For Rania and Suha themselves:** `docs/GUIDE-AR.md`, in Arabic, with the screens' own words. Hand it over with their accounts.
+
 ### Language
 
 The switch at the top changes between Arabic and English. The whole page mirrors, charts included. Numbers are always written in Western digits (D-024).
