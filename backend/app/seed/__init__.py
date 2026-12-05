@@ -53,21 +53,24 @@ VAT = Decimal("1.16")
 AR_DIGITS = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
 
 # Household goods, invented prices (ILS). Arabic as a shop would write it, and English.
+# Checked against the real files' product names (M-026): none of these is one of them, in
+# either language, even after normalisation. A name in Arabic-Indic digits is there so
+# Jenin's Windows-1256 loses it as "?", as the real file does (D-011).
 PRODUCTS: tuple[tuple[str, str, str], ...] = (
-    ("صينية تقديم", "Serving tray", "45.00"), ("سجادة حمام", "Bath mat", "32.50"),
-    ("مصباح طاولة", "Table lamp", "89.00"), ("ترمس حافظ للحرارة", "Vacuum flask", "54.00"),
-    ("صندوق تخزين ٢٠ لتر", "Storage box 20L", "38.00"), ("رف أطباق", "Dish rack", "61.00"),
-    ("سجادة أرضية ١٢٠×١٧٠", "Floor rug 120x170", "240.00"), ("طقم أكواب", "Mug set", "48.00"),
-    ("مقلاة غير لاصقة", "Non-stick pan", "95.00"), ("سلة غسيل", "Laundry basket", "36.00"),
-    ("مرآة حائط", "Wall mirror", "130.00"), ("ستارة حمام", "Shower curtain", "29.00"),
-    ("وسادة", "Cushion", "27.00"), ("مفرش طاولة", "Tablecloth", "42.00"),
+    ("زبدية فواكه", "Fruit bowl", "45.00"), ("حامل مناشف", "Towel rail", "32.50"),
+    ("مطحنة قهوة", "Coffee grinder", "89.00"), ("مرطبان زجاجي", "Glass jar", "14.00"),
+    ("كاسات شاي ٦ قطع", "Tea glasses 6pc", "38.00"), ("حامل صحون", "Plate stand", "61.00"),
+    ("حصيرة صلاة", "Prayer mat", "55.00"), ("قفازات فرن", "Oven gloves", "18.00"),
+    ("مقلاة غير لاصقة", "Non-stick pan", "95.00"), ("سلة خبز", "Bread basket", "36.00"),
+    ("مرآة حائط", "Wall mirror", "130.00"), ("حامل مظلات", "Umbrella stand", "29.00"),
+    ("ميزان مطبخ", "Kitchen scale", "27.00"), ("مفرش طاولة", "Tablecloth", "42.00"),
     ("علاقة ملابس", "Clothes hangers", "18.00"), ("إبريق شاي", "Teapot", "58.00"),
     ("طقم سكاكين", "Knife set", "110.00"), ("لوح تقطيع", "Chopping board", "24.00"),
-    ("مكنسة", "Broom", "22.00"), ("دلو", "Bucket", "15.00"), ("منشفة", "Towel", "26.00"),
-    ("ساعة حائط", "Wall clock", "64.00"), ("مزهرية", "Vase", "47.00"),
+    ("مكنسة", "Broom", "22.00"), ("دلو", "Bucket", "15.00"), ("ممسحة أرضيات", "Floor mop", "26.00"),
+    ("مقص مطبخ", "Kitchen scissors", "64.00"), ("مزهرية", "Vase", "47.00"),
     ("شمعة معطرة", "Scented candle", "19.50"), ("حافظة طعام", "Food container", "21.00"),
     ("مصفاة", "Colander", "17.00"), ("قدر ضغط", "Pressure cooker", "185.00"),
-    ("ملاءة سرير", "Bed sheet", "75.00"), ("بطانية", "Blanket", "120.00"),
+    ("مفرش سرير أطفال", "Cot sheet", "75.00"), ("بطانية", "Blanket", "120.00"),
     ("سلة مهملات", "Waste bin", "23.00"),
 )
 

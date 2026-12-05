@@ -47,6 +47,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: python scripts/check_locale_parity.py
+      # NN-11: no figure that looks like the client's money in a public document (D-044).
+      - run: python scripts/check_public_repo.py
 
   web:
     name: Web tests, typecheck, build

@@ -13,9 +13,12 @@ It never comes back half-read.
 from __future__ import annotations
 
 import hashlib
+import io
+import zipfile
 from pathlib import Path
 from typing import Any, Iterable
 
+from app.config import UNPACKED_MAX_BYTES
 from app.errors import ErrorCode, MirsadError
 
 from . import text, word, xlsx
@@ -31,6 +34,10 @@ def read_file(path: str | Path) -> RawTable:
 
 
 def read_bytes(data: bytes, name: str) -> RawTable:
+    # Before anything opens it: a zip (xlsx, docx) that unpacks past the limit is refused
+    # from its directory alone (M-026).
+    if data[:2] == b"PK":
+        _guard_unpacked(data, name)
     detected = sniff_format(data, name)
     base = {
         "name": name,
@@ -59,6 +66,20 @@ def _read_text(data: bytes, name: str, base: dict[str, Any]) -> RawTable:
     header, header_line, rows, blank = text.read_rows(decoded, delimiter)
     source = SourceFile(**base, encoding=encoding, had_bom=had_bom, delimiter=delimiter)
     return RawTable(source, header, header_line, tuple(rows), tuple(blank))
+
+
+def _unpacked_size(data: bytes) -> int:
+    """How large a zip (xlsx, docx) says it unpacks to, read from its directory alone."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            return sum(item.file_size for item in archive.infolist())
+    except zipfile.BadZipFile:
+        return 0  # not a zip after all: the reader says what it is
+
+
+def _guard_unpacked(data: bytes, name: str) -> None:
+    if _unpacked_size(data) > UNPACKED_MAX_BYTES:
+        raise MirsadError(ErrorCode.FILE_UNPACKS_TOO_LARGE, {"file": name, "max_mb": UNPACKED_MAX_BYTES // (1024 * 1024)})
 
 
 def _read_xlsx(data: bytes, name: str, base: dict[str, Any]) -> RawTable:

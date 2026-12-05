@@ -29,6 +29,7 @@ class ErrorCode(StrEnum):
     FILE_DELIMITER_UNDETECTED = "FILE_DELIMITER_UNDETECTED"
     FILE_TABLE_AMBIGUOUS = "FILE_TABLE_AMBIGUOUS"
     FILE_EMPTY = "FILE_EMPTY"
+    FILE_UNPACKS_TOO_LARGE = "FILE_UNPACKS_TOO_LARGE"
     FILE_HEADERS_UNRECOGNISED = "FILE_HEADERS_UNRECOGNISED"
     FILE_EXACT_DUPLICATE = "FILE_EXACT_DUPLICATE"
     # ── An upload the API could not accept (the file is not stored) ──────────
@@ -53,6 +54,7 @@ class ErrorCode(StrEnum):
     AUTH_REQUIRED = "AUTH_REQUIRED"
     AUTH_INVALID = "AUTH_INVALID"
     AUTH_FORBIDDEN = "AUTH_FORBIDDEN"
+    AUTH_TOO_MANY_ATTEMPTS = "AUTH_TOO_MANY_ATTEMPTS"
     INTERNAL_ERROR = "INTERNAL_ERROR"
     # ── Row level ───────────────────────────────────────────────────────────
     ROW_MISSING_DATE = "ROW_MISSING_DATE"
@@ -92,6 +94,8 @@ SEVERITY: dict[ErrorCode, Severity] = {
     # A person can say which sheet or table holds the sales, so it is held.
     ErrorCode.FILE_TABLE_AMBIGUOUS: Severity.HELD,
     ErrorCode.FILE_EMPTY: Severity.REJECTED,
+    # A zip that unpacks past UNPACKED_MAX_BYTES: refused unread, kept (M-026).
+    ErrorCode.FILE_UNPACKS_TOO_LARGE: Severity.REJECTED,
     # A person says once what the column is, and the answer is remembered.
     ErrorCode.FILE_HEADERS_UNRECOGNISED: Severity.HELD,
     ErrorCode.FILE_EXACT_DUPLICATE: Severity.REJECTED,
@@ -131,6 +135,7 @@ SEVERITY: dict[ErrorCode, Severity] = {
     ErrorCode.AUTH_REQUIRED: Severity.REJECTED,
     ErrorCode.AUTH_INVALID: Severity.REJECTED,
     ErrorCode.AUTH_FORBIDDEN: Severity.REJECTED,
+    ErrorCode.AUTH_TOO_MANY_ATTEMPTS: Severity.REJECTED,
     ErrorCode.INTERNAL_ERROR: Severity.REJECTED,
     ErrorCode.FILE_VAT_ADDED: Severity.WARNING,
     # Jenin's amounts are before discount; the file's own discount column is deducted.

@@ -81,6 +81,7 @@ Initial set. The authoritative list is the enum in `backend/app/errors/`; this t
 | `FILE_ENCODING_UNDETECTED` | `rejected` | Text encoding could not be determined with confidence |
 | `FILE_HEADERS_UNRECOGNISED` | `held` | Columns could not be mapped — a human maps them once, and the mapping is remembered for that branch |
 | `FILE_EMPTY` | `rejected` | No data rows |
+| `FILE_UNPACKS_TOO_LARGE` | `rejected` | An xlsx or docx (a zip) that unpacks past `UNPACKED_MAX_BYTES`: refused unread, kept (M-026) |
 | `FILE_FORMAT_UNSUPPORTED` | `rejected` | Not CSV or Excel |
 
 ### Row level

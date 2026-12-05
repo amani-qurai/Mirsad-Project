@@ -32,11 +32,20 @@ MONEY_PLACES = Decimal("0.01")
 
 # A weekly branch file is well under 1 MB; anything this large is not one (UPLOAD_TOO_LARGE).
 UPLOAD_MAX_BYTES = 20 * 1024 * 1024
+# An xlsx or docx is a zip: a small file can unpack to gigabytes ("a zip bomb"). A week's
+# real export unpacks to well under 2 MB; past this it is refused unread (M-026).
+UNPACKED_MAX_BYTES = 200 * 1024 * 1024
 
 # Sign-in (M-007, D-030). A session lasts two weeks: Suha checks figures from her phone
 # while travelling, and signing in every day is how a password ends up on a sticky note.
 SESSION_DAYS = 14
 SESSION_COOKIE = "mirsad_session"
+# Failed sign-ins (M-026): after this many for one account, that account cannot sign in
+# until the window has passed. Each attempt costs 128 MiB of scrypt, so a flood of guesses is
+# also a way to take the server down; at most SCRYPT_AT_ONCE are worked out together.
+LOGIN_MAX_FAILURES = 5
+LOGIN_LOCK_MINUTES = 15
+SCRYPT_AT_ONCE = 2
 # Secure cookies: sent over HTTPS only. Off only for a local http setup, by environment.
 SECURE_COOKIES = os.environ.get("MIRSAD_INSECURE_COOKIES") != "1"
 
