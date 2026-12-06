@@ -853,3 +853,21 @@ Jericho (08:00–19:00) carries none: shifted, not shorter.
 **A test keeps the guides honest:** every `make` target and `app.manage` command they name exists, and every document they link to is there.
 
 **Not covered by the run:** Safari and Firefox (a `Secure` cookie on plain `http://localhost`), a real file uploaded by hand, and restoring a backup on a second machine.
+
+## D-046 — M-025: one happy path per locale, in a real browser, on every PR
+
+**Decided:** 5 Dec 2026 · **By:** Amani, on the team's recommendation · **Task:** M-025
+
+**Started early**, for the reason M-027's run gave: the language switch lost the chosen days, and only a person clicking through found it. A browser walking the same path on every PR finds the next one.
+
+**The path, once in Arabic and once in English** (`e2e/happy-path.spec.ts`): Rania signs in, uploads a week's file, finds it in the weekly report, answers one product question and sees it on record under her name; Suha signs in, reads the branches, opens a branch to its chart and lines, and switches language, which must keep the branch and the days and mirror the page. A screenshot of each screen in each direction is kept: the AC-8 evidence. A test checks that things are where they should be; whether a screen *looks* right is still read by a person, from those screenshots.
+
+**Against the real stack, never a stand-in.** `make e2e` starts its own empty stack (`mirsad-e2e`, ports 3100 / 8100 / 55100), runs, and removes it, so a developer's database is never touched. In CI the `docker compose up` job runs it on the stack it has just started, and keeps the screenshots with the run.
+
+**Nothing written down.** The accounts are made for the run with a random password, through the same `manage` command a person uses (NN-11, D-030). The files uploaded are synthetic, from the seed generator, through a new command anyone can use to try an upload by hand: `manage sample-file <branch> <week>`.
+
+**Labels come from the locale files**, so the test carries no copy of a string (NN-1).
+
+**Its own folder (`e2e/`), with its own lock file**, written by npm 10 (D-045). Playwright stays out of the web image and out of vitest.
+
+**Found while writing it:** over a range in which only one branch has sent its newest week, nothing is ranked and no chart is drawn. That is D-035 working, not a fault: the test reads the branches over the weeks every branch has sent.

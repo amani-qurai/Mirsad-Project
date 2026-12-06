@@ -7,10 +7,10 @@ DATABASE_URL ?= postgresql://mirsad:$(or $(POSTGRES_PASSWORD),mirsad-local)@127.
 export DATABASE_URL
 
 .DEFAULT_GOAL := help
-.PHONY: help up down logs ps install lock migrate user seed backup test test-api test-web check-locales check-public typecheck build ci
+.PHONY: help up down logs ps install lock migrate user seed e2e backup test test-api test-web check-locales check-public typecheck build ci
 
 help: ## List the targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
 
 up: ## Build and start db, api and web
 	docker compose up --build -d --wait
@@ -40,6 +40,16 @@ user: ## Create an account: make user USERNAME=rania ROLE=resolver NAME="ران�
 
 seed: ## Load a year of synthetic branch files into an empty database (M-024)
 	cd backend && ../$(PYTHON) -m app.manage seed
+
+# End to end (M-025): its own stack, empty, on its own ports, removed afterwards, so a
+# developer's database is never touched. Needs Docker and Node 22.
+E2E := COMPOSE_PROJECT_NAME=mirsad-e2e DB_PORT=55100 API_PORT=8100 WEB_PORT=3100
+
+e2e: ## One happy path per locale in a real browser, on a fresh stack; screenshots in e2e/test-results
+	$(E2E) docker compose up --build -d --wait
+	cd e2e && npm ci --no-audit --no-fund && npx playwright install chromium
+	cd e2e && $(E2E) E2E_BASE_URL=http://localhost:3100 npx playwright test; status=$$?; \
+	  cd .. && $(E2E) docker compose down -v; exit $$status
 
 # Outside the repository on purpose: a backup holds the client's real files (NN-11).
 BACKUP_DIR ?= $(HOME)/mirsad-backups

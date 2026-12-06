@@ -19,13 +19,13 @@ The nine acceptance criteria, how to see each one on a clean machine, and the on
 | 5 | Any figure traces back to the raw rows it came from | M-003, M-018, M-021 | **Met** |
 | 6 | An ambiguous date is flagged, never guessed | M-006 | **Met** |
 | 7 | Arabic-Indic digits, thousands separators and trailing currency text are read | M-005 | **Met** |
-| 8 | Arabic and English, the whole interface mirrored, charts included; switching language redraws the charts correctly in both directions | M-010, M-019 | **Met**; the automated evidence (M-025) is block two |
+| 8 | Arabic and English, the whole interface mirrored, charts included; switching language redraws the charts correctly in both directions | M-010, M-019, M-025 | **Met**, with screenshots of every screen in both directions from every CI run |
 | 9 | A seeded demo: 11 branches, about a year of deliberately messy data, the questions and the report populated on first open | M-024 | **Met** |
 
 **Not met, and when:**
 
 - **AC-3, the threshold.** Block one matches only spellings already known (D-018). Everything else is a question or a new product, so the queue is large and honest rather than tuned. The fuzzy score, its threshold in configuration, and the threshold shown on screen are M-013's remainder, **block two (from 4 January)**, tuned against Rania's real answers.
-- **AC-8, the evidence.** The mirroring is in place and was checked by hand (D-042, and step 8 below). The Playwright run that captures both directions on every build is M-025, **block two**.
+- **AC-8's evidence is now automated** (M-025, D-046): `make e2e`, and CI on every PR, walk one happy path in each language and keep a screenshot of each screen. What it does not check is whether a screen *looks* right: a person still reads the screenshots.
 
 ---
 
