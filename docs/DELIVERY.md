@@ -143,7 +143,7 @@ docker compose exec -T db pg_restore -U mirsad -d mirsad --no-owner < ~/mirsad-b
 |---|---|
 | `docker compose up` fails at `npm ci` | The lock file was written by a newer npm than the image uses. Run `make lock`, commit the change, start again. Found on this run (§7) |
 | `port is already allocated` | Another program uses 3000, 8000 or 5432. Start with other ports (§2) |
-| The sign-in page returns to itself with no error | The browser did not keep the session cookie. It is marked `Secure`, and on plain `http://localhost` Chromium browsers keep it (checked on this run); Safari was not checked and may not. Use Chrome or Edge on this machine. Once hosted, the site is HTTPS and this goes away |
+| The sign-in page returns to itself with no error | The browser did not keep the session cookie. It is marked `Secure`, and on plain `http://localhost` Chromium browsers keep it (checked on this run); Safari's engine (WebKit) does not: checked on 7 Dec 2026. Use Chrome, Edge or Firefox on this machine, or set `MIRSAD_INSECURE_COOKIES=1` on the API for a local Safari run. Never on a hosted site. Once hosted, the site is HTTPS and this goes away |
 | "Too many attempts" | Five wrong passwords for that name. Wait 15 minutes, or set a new password (§3) |
 | A file is "being read" for more than a minute | Files are read one at a time. A large week is about 2,500 lines and takes seconds. If it stays, `docker compose logs api` shows why; restarting the stack reads it again from the start |
 | A file is refused as too large | Over 20 MB, or an Excel/Word file that unpacks past 200 MB. No branch export comes close; it is not a sales file |
@@ -179,4 +179,4 @@ The steps above were run on a fresh clone of the branch, into empty Docker volum
 | Arabic text | «خصمنا عمود الخصم من 9 صفًا» did not agree with its number (D-045). Fixed |
 | CI, once the lock file was fixed | One test failed on Node 22: axis money read «₪250.0K», not «₪250K», and the image runs Node 22 (D-045). Fixed |
 
-Not covered by this run: Safari and Firefox; a real branch file uploaded by hand (the seed goes through the same path); restoring a backup onto a second machine.
+Checked on 7 Dec 2026, after that run: the happy path in Firefox (passes, both locales); in WebKit, the engine Safari uses (passes in both locales **only** with `MIRSAD_INSECURE_COOKIES=1` on the API, because it refuses a `Secure` cookie on plain `http://localhost`); and a backup restored onto an empty database in a second stack (every table's row count and the migration version match, and the API starts on it). Not checked: Safari itself (the real app, not its engine), a real branch file uploaded by hand (the seed goes through the same path), and a restore on a physically second machine.
